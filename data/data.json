@@ -16,7 +16,23 @@
     "monthlyRunKm": 80,
     "targetWeightKg": 70
   },
-  "gymLogs": [],
+  "gymLogs": [
+    {
+      "date": "2026-12-18",
+      "day": "Jumat",
+      "split": "Legs",
+      "exercise": "Leg Extention",
+      "targetReps": 3,
+      "targetWeight": 30,
+      "actualReps": 4,
+      "actualWeight": 30,
+      "volume": 120,
+      "achieved": true,
+      "notes": "",
+      "id": "gym_1797572981221_fmrf2",
+      "createdAt": "2026-12-18T05:49:41.221Z"
+    }
+  ],
   "runLogs": [],
   "bodyLogs": []
 }
