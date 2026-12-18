@@ -17,7 +17,7 @@
       `${gymStats.exerciseCount} latihan • ${gymStats.achievedCount} tercapai`;
 
     document.getElementById("ov-gym-volume").textContent =
-      `${gymStats.totalVolume.toLocaleString("id-ID", { maximumFractionDigits: 1 })} kg·reps`;
+      `${gymStats.totalVolume.toLocaleString("id-ID", { maximumFractionDigits: 1 })} kg`;
 
     document.getElementById("ov-run-distance").textContent = `${RunModule.formatKm(runStats.totalDist)} km`;
     document.getElementById("ov-run-distance-sub").textContent = `${runStats.sessionCount} sesi lari minggu ini`;
@@ -62,16 +62,13 @@
 
     // Aktivitas Terbaru (Gabungan Gym, Lari & Body)
     const gymItems = StorageService.getGymLogs().map((item) => {
-      const achieved = GymModule.isTargetAchieved(
-        item.targetReps,
-        item.targetWeight,
-        item.actualReps,
-        item.actualWeight
-      );
+      const achieved = GymModule.isEntryAchieved(item);
+      const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+      const vol = GymModule.getEntryVolume(item);
       return {
         sortKey: `${item.date || ""}_${item.createdAt || ""}`,
         title: item.exercise || "Latihan Gym",
-        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • ${item.actualReps} reps × ${item.actualWeight} kg • Vol ${GymModule.calculateVolume(item.actualWeight, item.actualReps).toLocaleString("id-ID")} kg·reps`,
+        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • ${sets}×${item.actualReps} reps @ ${item.actualWeight} kg • Vol ${vol.toLocaleString("id-ID")} kg`,
         badge: item.split || "Gym",
         badgeClass: (GymModule.SPLIT_PRESETS[item.split] && GymModule.SPLIT_PRESETS[item.split].badgeClass) || "badge-push",
         statusText: achieved ? "Tercapai" : "Di bawah target",

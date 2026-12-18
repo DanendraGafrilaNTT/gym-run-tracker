@@ -74,32 +74,49 @@
             <div id="gym-exercise-chips" class="chip-list"></div>
           </div>
 
-          <div class="form-group">
-            <label for="gym-target-reps">Target Reps</label>
-            <input type="number" id="gym-target-reps" min="0" step="1" placeholder="Contoh: 12" required />
+          <div class="form-group full">
+            <div class="form-triplet-label">Target Latihan (Set × Reps × Beban)</div>
+            <div class="form-triplet">
+              <div class="form-group">
+                <label for="gym-target-sets">Target Set</label>
+                <input type="number" id="gym-target-sets" min="1" step="1" value="3" placeholder="Contoh: 3" required />
+              </div>
+              <div class="form-group">
+                <label for="gym-target-reps">Target Reps / Set</label>
+                <input type="number" id="gym-target-reps" min="1" step="1" placeholder="Contoh: 12" required />
+              </div>
+              <div class="form-group">
+                <label for="gym-target-weight">Target Beban (kg)</label>
+                <input type="number" id="gym-target-weight" min="0" step="0.5" placeholder="Contoh: 30" required />
+              </div>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="gym-target-weight">Target Beban (kg)</label>
-            <input type="number" id="gym-target-weight" min="0" step="0.5" placeholder="Contoh: 40" required />
-          </div>
-
-          <div class="form-group">
-            <label for="gym-actual-reps">Reps Tercapai</label>
-            <input type="number" id="gym-actual-reps" min="0" step="1" placeholder="Contoh: 12" required />
-          </div>
-
-          <div class="form-group">
-            <label for="gym-actual-weight">Beban Terangkat (kg)</label>
-            <input type="number" id="gym-actual-weight" min="0" step="0.5" placeholder="Contoh: 40" required />
+          <div class="form-group full">
+            <div class="form-triplet-label">Hasil Tercapai (Set × Reps × Beban)</div>
+            <div class="form-triplet">
+              <div class="form-group">
+                <label for="gym-actual-sets">Set Tercapai</label>
+                <input type="number" id="gym-actual-sets" min="0" step="1" value="3" placeholder="Contoh: 3" required />
+              </div>
+              <div class="form-group">
+                <label for="gym-actual-reps">Reps / Set Tercapai</label>
+                <input type="number" id="gym-actual-reps" min="0" step="1" placeholder="Contoh: 12" required />
+              </div>
+              <div class="form-group">
+                <label for="gym-actual-weight">Beban Terangkat (kg)</label>
+                <input type="number" id="gym-actual-weight" min="0" step="0.5" placeholder="Contoh: 30" required />
+              </div>
+            </div>
           </div>
 
           <!-- Live Preview Volume & Status -->
           <div class="form-group full">
             <div class="live-calc-box">
               <div>
-                <div class="live-calc-label">Estimasi Volume (Beban × Reps)</div>
-                <div class="live-calc-value" id="gym-preview-volume">0 kg·reps</div>
+                <div class="live-calc-label">Estimasi Volume (Set × Reps × Beban)</div>
+                <div class="live-calc-value" id="gym-preview-volume">0 kg</div>
+                <div class="cell-sub" id="gym-preview-formula">0 set × 0 reps × 0 kg</div>
               </div>
               <div class="live-calc-right">
                 <div class="live-calc-label">Status Target</div>

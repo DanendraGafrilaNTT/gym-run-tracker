@@ -74,18 +74,32 @@
   let onDataChangedCallback = null;
   let initialized = false;
 
-  function calculateVolume(weightKg, reps) {
-    const w = Number(weightKg) || 0;
+  function calculateVolume(weightKg, reps, sets = 1) {
+    const s = Number(sets) || 0;
     const r = Number(reps) || 0;
-    return Math.round(w * r * 100) / 100;
+    const w = Number(weightKg) || 0;
+    return Math.round(s * r * w * 100) / 100;
   }
 
-  function isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight) {
+  function getEntryVolume(item) {
+    const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+    return calculateVolume(item.actualWeight, item.actualReps, sets);
+  }
+
+  function isTargetAchieved(targetSets, targetReps, targetWeight, actualSets, actualReps, actualWeight) {
+    const tS = Number(targetSets) || 1;
     const tR = Number(targetReps) || 0;
     const tW = Number(targetWeight) || 0;
+    const aS = Number(actualSets) || 0;
     const aR = Number(actualReps) || 0;
     const aW = Number(actualWeight) || 0;
-    return aR >= tR && aW >= tW && (aR > 0 || aW > 0);
+    return aS >= tS && aR >= tR && aW >= tW && aS > 0 && aR > 0;
+  }
+
+  function isEntryAchieved(item) {
+    const tS = item.targetSets !== undefined ? Number(item.targetSets) : 1;
+    const aS = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+    return isTargetAchieved(tS, item.targetReps, item.targetWeight, aS, item.actualReps, item.actualWeight);
   }
 
   function formatNumber(num) {
@@ -107,19 +121,33 @@
   }
 
   function updateGymLivePreview() {
+    const targetSets = Number(document.getElementById("gym-target-sets").value) || 0;
     const targetReps = Number(document.getElementById("gym-target-reps").value) || 0;
     const targetWeight = Number(document.getElementById("gym-target-weight").value) || 0;
+    const actualSets = Number(document.getElementById("gym-actual-sets").value) || 0;
     const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
     const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
 
-    const volume = calculateVolume(actualWeight, actualReps);
-    const achieved = isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight);
+    const volume = calculateVolume(actualWeight, actualReps, actualSets);
+    const achieved = isTargetAchieved(
+      targetSets,
+      targetReps,
+      targetWeight,
+      actualSets,
+      actualReps,
+      actualWeight
+    );
 
     const volEl = document.getElementById("gym-preview-volume");
+    const formulaEl = document.getElementById("gym-preview-formula");
     const statusEl = document.getElementById("gym-preview-status");
 
     if (volEl) {
-      volEl.textContent = `${formatNumber(volume)} kg·reps`;
+      volEl.textContent = `${formatNumber(volume)} kg`;
+    }
+    if (formulaEl) {
+      const totalReps = actualSets * actualReps;
+      formulaEl.textContent = `${formatNumber(actualSets)} set × ${formatNumber(actualReps)} reps (${formatNumber(totalReps)} total reps) × ${formatNumber(actualWeight)} kg`;
     }
     if (statusEl) {
       if (actualReps === 0 && actualWeight === 0 && targetReps === 0 && targetWeight === 0) {
@@ -266,6 +294,11 @@
     const dateInput = document.getElementById("gym-date");
     if (dateInput) dateInput.value = StorageService.getTodayISO();
 
+    const targetSetsInput = document.getElementById("gym-target-sets");
+    const actualSetsInput = document.getElementById("gym-actual-sets");
+    if (targetSetsInput) targetSetsInput.value = 3;
+    if (actualSetsInput) actualSetsInput.value = 3;
+
     const todayName = StorageService.getIndonesianDay(StorageService.getTodayISO());
     const todaySplit = StorageService.getWeeklySplit()[todayName];
     const defaultSplit =
@@ -298,8 +331,10 @@
     document.getElementById("gym-date").value = item.date || StorageService.getTodayISO();
     document.getElementById("gym-split").value = item.split || "Push";
     document.getElementById("gym-exercise").value = item.exercise || "";
+    document.getElementById("gym-target-sets").value = item.targetSets ?? 1;
     document.getElementById("gym-target-reps").value = item.targetReps ?? "";
     document.getElementById("gym-target-weight").value = item.targetWeight ?? "";
+    document.getElementById("gym-actual-sets").value = item.actualSets ?? 1;
     document.getElementById("gym-actual-reps").value = item.actualReps ?? "";
     document.getElementById("gym-actual-weight").value = item.actualWeight ?? "";
     document.getElementById("gym-notes").value = item.notes || "";
@@ -322,8 +357,10 @@
     const date = document.getElementById("gym-date").value;
     const split = document.getElementById("gym-split").value;
     const exercise = document.getElementById("gym-exercise").value.trim();
+    const targetSets = Math.max(1, Number(document.getElementById("gym-target-sets").value) || 1);
     const targetReps = Number(document.getElementById("gym-target-reps").value) || 0;
     const targetWeight = Number(document.getElementById("gym-target-weight").value) || 0;
+    const actualSets = Math.max(0, Number(document.getElementById("gym-actual-sets").value) || 0);
     const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
     const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
     const notes = document.getElementById("gym-notes").value.trim();
@@ -340,12 +377,14 @@
       day: StorageService.getIndonesianDay(date),
       split,
       exercise,
+      targetSets,
       targetReps,
       targetWeight,
+      actualSets,
       actualReps,
       actualWeight,
-      volume: calculateVolume(actualWeight, actualReps),
-      achieved: isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight),
+      volume: calculateVolume(actualWeight, actualReps, actualSets),
+      achieved: isTargetAchieved(targetSets, targetReps, targetWeight, actualSets, actualReps, actualWeight),
       notes
     };
 
@@ -417,11 +456,8 @@
     });
 
     if (countEl) {
-      const totalVol = filtered.reduce(
-        (sum, item) => sum + calculateVolume(item.actualWeight, item.actualReps),
-        0
-      );
-      countEl.textContent = `${filtered.length} latihan • Total volume ${formatNumber(totalVol)} kg·reps`;
+      const totalVol = filtered.reduce((sum, item) => sum + getEntryVolume(item), 0);
+      countEl.textContent = `${filtered.length} latihan • Total volume ${formatNumber(totalVol)} kg`;
     }
 
     if (filtered.length === 0) {
@@ -437,13 +473,10 @@
 
     tbody.innerHTML = filtered
       .map((item) => {
-        const vol = calculateVolume(item.actualWeight, item.actualReps);
-        const achieved = isTargetAchieved(
-          item.targetReps,
-          item.targetWeight,
-          item.actualReps,
-          item.actualWeight
-        );
+        const tSets = item.targetSets !== undefined ? Number(item.targetSets) : 1;
+        const aSets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+        const vol = getEntryVolume(item);
+        const achieved = isEntryAchieved(item);
         const dayName = item.day || StorageService.getIndonesianDay(item.date);
 
         return `
@@ -458,12 +491,12 @@
               ${item.notes ? `<div class="cell-sub">${StorageService.escapeHtml(item.notes)}</div>` : ""}
             </td>
             <td class="nowrap">
-              <div class="cell-primary">${formatNumber(item.targetReps)} reps × ${formatNumber(item.targetWeight)} kg</div>
-              <div class="cell-sub">Target</div>
+              <div class="cell-primary">${formatNumber(tSets)} × ${formatNumber(item.targetReps)} reps</div>
+              <div class="cell-sub">@ ${formatNumber(item.targetWeight)} kg</div>
             </td>
             <td class="nowrap">
-              <div class="cell-primary">${formatNumber(item.actualReps)} reps × ${formatNumber(item.actualWeight)} kg</div>
-              <div class="cell-sub">Vol: <strong>${formatNumber(vol)}</strong> kg·reps</div>
+              <div class="cell-primary">${formatNumber(aSets)} × ${formatNumber(item.actualReps)} reps @ ${formatNumber(item.actualWeight)} kg</div>
+              <div class="cell-sub">Vol: <strong>${formatNumber(vol)}</strong> kg (${formatNumber(aSets * (Number(item.actualReps) || 0))} total reps)</div>
             </td>
             <td>
               <span class="badge ${achieved ? "badge-success" : "badge-warning"}">
@@ -494,13 +527,8 @@
       StorageService.isInCurrentWeek(item.date)
     );
     const uniqueDates = new Set(logs.map((item) => item.date).filter(Boolean));
-    const totalVolume = logs.reduce(
-      (sum, item) => sum + calculateVolume(item.actualWeight, item.actualReps),
-      0
-    );
-    const achievedCount = logs.filter((item) =>
-      isTargetAchieved(item.targetReps, item.targetWeight, item.actualReps, item.actualWeight)
-    ).length;
+    const totalVolume = logs.reduce((sum, item) => sum + getEntryVolume(item), 0);
+    const achievedCount = logs.filter((item) => isEntryAchieved(item)).length;
 
     return {
       sessionCount: uniqueDates.size,
@@ -528,11 +556,16 @@
         renderPresetCards();
       });
 
-      ["gym-target-reps", "gym-target-weight", "gym-actual-reps", "gym-actual-weight"].forEach(
-        (id) => {
-          document.getElementById(id).addEventListener("input", updateGymLivePreview);
-        }
-      );
+      [
+        "gym-target-sets",
+        "gym-target-reps",
+        "gym-target-weight",
+        "gym-actual-sets",
+        "gym-actual-reps",
+        "gym-actual-weight"
+      ].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateGymLivePreview);
+      });
 
       document.getElementById("gym-form").addEventListener("submit", handleGymSubmit);
       document.getElementById("gym-cancel-edit").addEventListener("click", resetGymForm);
@@ -562,7 +595,9 @@
   global.GymModule = {
     SPLIT_PRESETS,
     calculateVolume,
+    getEntryVolume,
     isTargetAchieved,
+    isEntryAchieved,
     getWeeklyGymStats,
     selectPreset,
     init,
