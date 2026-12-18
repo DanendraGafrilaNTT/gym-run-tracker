@@ -33,7 +33,22 @@
       "createdAt": "2026-12-18T05:49:41.221Z"
     }
   ],
-  "runLogs": [],
+  "runLogs": [
+    {
+      "date": "2026-12-16",
+      "day": "Rabu",
+      "type": "Easy Run",
+      "distanceKm": 3.5,
+      "durationMin": 28,
+      "durationSec": 24,
+      "durationSeconds": 1704,
+      "paceSecPerKm": 486.9,
+      "speedKmh": 7.39,
+      "notes": "",
+      "id": "run_1797573163054_dn49t",
+      "createdAt": "2026-12-18T05:52:43.054Z"
+    }
+  ],
   "bodyLogs": [
     {
       "date": "2026-12-18",
