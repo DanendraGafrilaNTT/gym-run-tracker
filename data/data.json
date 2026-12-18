@@ -18,5 +18,16 @@
   },
   "gymLogs": [],
   "runLogs": [],
-  "bodyLogs": []
+  "bodyLogs": [
+    {
+      "date": "2026-12-18",
+      "day": "Jumat",
+      "weightKg": 80.1,
+      "bodyFatPct": null,
+      "waistCm": 96,
+      "notes": "Timbang pagi hari setelah sarapan sekitar jam 10 pagi",
+      "id": "body_1797576423925_ftqex",
+      "createdAt": "2026-12-18T06:47:03.925Z"
+    }
+  ]
 }
