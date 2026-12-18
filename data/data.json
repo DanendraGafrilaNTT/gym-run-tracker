@@ -17,7 +17,22 @@
     "targetWeightKg": 80
   },
   "gymLogs": [],
-  "runLogs": [],
+  "runLogs": [
+    {
+      "date": "2026-12-16",
+      "day": "Rabu",
+      "type": "Easy Run",
+      "distanceKm": 3.5,
+      "durationMin": 28,
+      "durationSec": 24,
+      "durationSeconds": 1704,
+      "paceSecPerKm": 486.9,
+      "speedKmh": 7.39,
+      "notes": "",
+      "id": "run_1797576454894_0qvdw",
+      "createdAt": "2026-12-18T06:47:34.894Z"
+    }
+  ],
   "bodyLogs": [
     {
       "date": "2026-12-18",
