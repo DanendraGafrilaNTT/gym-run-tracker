@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Run Tracker — Gym &amp; Run Tracker</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body data-page="run">
+  <div class="app-shell">
+    <header id="app-header" class="topbar"></header>
+
+    <main class="main-container">
+      <div class="section-head">
+        <div>
+          <h2>Run Tracker</h2>
+          <p>Pantau jarak, durasi, pace otomatis per km, dan perkembangan kecepatan larimu</p>
+        </div>
+      </div>
+
+      <!-- Ringkasan Lari -->
+      <div class="stat-grid">
+        <div class="stat-card accent-run">
+          <div class="stat-label">Total Jarak Bulan Ini</div>
+          <div class="stat-value" id="run-stat-distance">0 km</div>
+          <div class="stat-sub" id="run-stat-distance-sub">Minggu ini: 0 km</div>
+        </div>
+        <div class="stat-card accent-purple">
+          <div class="stat-label">Jumlah Sesi Lari</div>
+          <div class="stat-value" id="run-stat-sessions">0</div>
+          <div class="stat-sub">Total sesi tercatat</div>
+        </div>
+        <div class="stat-card accent-gym">
+          <div class="stat-label">Pace Terbaik</div>
+          <div class="stat-value" id="run-stat-best-pace">--:-- /km</div>
+          <div class="stat-sub">Rekor pace tercepat</div>
+        </div>
+        <div class="stat-card accent-amber">
+          <div class="stat-label">Rata-rata Pace</div>
+          <div class="stat-value" id="run-stat-avg-pace">--:-- /km</div>
+          <div class="stat-sub">Rata-rata seluruh sesi</div>
+        </div>
+      </div>
+
+      <!-- Form Input Lari -->
+      <div class="card" id="run-form-card">
+        <div class="card-header">
+          <h3 id="run-form-title">Catat Sesi Lari</h3>
+          <span class="card-meta">Pace (mm:ss /km) dan kecepatan (km/jam) dihitung real-time</span>
+        </div>
+
+        <form id="run-form" class="form-grid">
+          <div class="form-group">
+            <label for="run-date">Tanggal</label>
+            <input type="date" id="run-date" required />
+            <span class="field-hint">Hari otomatis: <strong id="run-day-auto">-</strong></span>
+          </div>
+
+          <div class="form-group">
+            <label for="run-type">Jenis Lari</label>
+            <select id="run-type" required>
+              <option value="Easy Run">Easy Run</option>
+              <option value="Tempo">Tempo</option>
+              <option value="Interval">Interval</option>
+              <option value="Long Run">Long Run</option>
+              <option value="Recovery">Recovery</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="run-distance">Jarak (km)</label>
+            <input
+              type="number"
+              id="run-distance"
+              min="0.01"
+              step="0.01"
+              placeholder="Contoh: 5.2"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Durasi (Menit &amp; Detik)</label>
+            <div class="duration-inputs">
+              <div class="input-unit">
+                <input type="number" id="run-minutes" min="0" step="1" placeholder="30" required />
+                <span>mnt</span>
+              </div>
+              <div class="input-unit">
+                <input type="number" id="run-seconds" min="0" max="59" step="1" placeholder="0" value="0" required />
+                <span>dtk</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Pace Preview -->
+          <div class="form-group full">
+            <div class="live-calc-box run-theme">
+              <div>
+                <div class="live-calc-label">Pace Otomatis</div>
+                <div class="live-calc-value pace-highlight" id="run-preview-pace">--:-- /km</div>
+              </div>
+              <div class="live-calc-right">
+                <div class="live-calc-label">Kecepatan Rata-rata</div>
+                <div class="live-calc-subval" id="run-preview-speed">0,0 km/jam</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group full">
+            <label for="run-notes">Catatan Rute / Perasaan / Cuaca (Opsional)</label>
+            <input
+              type="text"
+              id="run-notes"
+              placeholder="Contoh: CFD pagi cerah, napas stabil di zona 2"
+            />
+          </div>
+
+          <div class="form-actions full">
+            <button type="button" id="run-cancel-edit" class="btn btn-ghost" style="display:none;">
+              Batal Edit
+            </button>
+            <button type="submit" id="run-submit-btn" class="btn btn-cyan">
+              Simpan Lari
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Riwayat Lari -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Riwayat Sesi Lari</h3>
+          <span class="card-meta" id="run-filter-count">0 sesi</span>
+        </div>
+
+        <div class="filter-bar">
+          <input type="date" id="run-filter-date" aria-label="Filter tanggal lari" />
+          <select id="run-filter-day" aria-label="Filter hari lari">
+            <option value="">Semua Hari</option>
+            <option value="Senin">Senin</option>
+            <option value="Selasa">Selasa</option>
+            <option value="Rabu">Rabu</option>
+            <option value="Kamis">Kamis</option>
+            <option value="Jumat">Jumat</option>
+            <option value="Sabtu">Sabtu</option>
+            <option value="Minggu">Minggu</option>
+          </select>
+          <select id="run-filter-type" aria-label="Filter jenis lari">
+            <option value="">Semua Jenis Lari</option>
+            <option value="Easy Run">Easy Run</option>
+            <option value="Tempo">Tempo</option>
+            <option value="Interval">Interval</option>
+            <option value="Long Run">Long Run</option>
+            <option value="Recovery">Recovery</option>
+          </select>
+          <button type="button" id="run-filter-reset" class="btn btn-ghost btn-sm">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal / Hari</th>
+                <th>Jenis Lari</th>
+                <th>Jarak</th>
+                <th>Durasi</th>
+                <th>Pace &amp; Kecepatan</th>
+                <th>Catatan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="run-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/run.js"></script>
+</body>
+</html>

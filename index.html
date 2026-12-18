@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gym &amp; Run Tracker — Ringkasan</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body data-page="overview">
+  <!-- =========================================================
+       LOGIN VIEW (UI Lock Pribadi berbasis ./data/user.json)
+       ========================================================= -->
+  <section id="login-view" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">GR</div>
+        <div>
+          <h1>Gym &amp; Run Tracker</h1>
+          <p>Monitor latihan Push/Pull/Legs, progres lari &amp; target tubuh</p>
+        </div>
+      </div>
+
+      <div id="file-protocol-warning" class="alert alert-warning hidden">
+        <strong>Perhatian:</strong> Halaman dibuka via <code>file://</code>. Browser memblokir pembacaan <code>./data/user.json</code> dan <code>./data/data.json</code> pada protokol ini. Jalankan melalui <strong>VS Code Live Server</strong>, HTTP lokal (<code>python -m http.server</code>), atau <strong>GitHub Pages</strong>.
+      </div>
+
+      <div id="login-error" class="alert alert-danger hidden" role="alert"></div>
+
+      <form id="login-form" class="form-stack" novalidate>
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input
+            type="text"
+            id="login-username"
+            placeholder="Masukkan username"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="login-password"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="toggle-password" class="btn-inline-toggle">Lihat</button>
+          </div>
+        </div>
+
+        <button type="submit" id="login-submit" class="btn btn-primary btn-block">
+          Masuk Dashboard
+        </button>
+      </form>
+
+      <p class="login-footnote">
+        UI lock pribadi (verifikasi SHA-256 terhadap <code>./data/user.json</code> &amp; sesi di <code>sessionStorage</code>). Bukan proteksi server backend.
+      </p>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MAIN DASHBOARD: RINGKASAN
+       ========================================================= -->
+  <div id="app-view" class="app-shell hidden">
+    <header id="app-header" class="topbar"></header>
+
+    <main class="main-container">
+      <div class="section-head">
+        <div>
+          <h2>Ringkasan Minggu Ini</h2>
+          <p>Gabungan statistik gym, lari, dan progres target dalam minggu berjalan (Senin–Minggu)</p>
+        </div>
+      </div>
+
+      <!-- KPI Minggu Ini -->
+      <div class="stat-grid">
+        <div class="stat-card accent-gym">
+          <div class="stat-label">Total Sesi Gym</div>
+          <div class="stat-value" id="ov-gym-sessions">0</div>
+          <div class="stat-sub" id="ov-gym-sessions-sub">0 latihan • 0 tercapai</div>
+        </div>
+        <div class="stat-card accent-purple">
+          <div class="stat-label">Total Volume Gym</div>
+          <div class="stat-value" id="ov-gym-volume">0 kg·reps</div>
+          <div class="stat-sub">Akumulasi Beban × Reps minggu ini</div>
+        </div>
+        <div class="stat-card accent-run">
+          <div class="stat-label">Total Jarak Lari</div>
+          <div class="stat-value" id="ov-run-distance">0 km</div>
+          <div class="stat-sub" id="ov-run-distance-sub">0 sesi lari minggu ini</div>
+        </div>
+        <div class="stat-card accent-amber">
+          <div class="stat-label">Rata-rata Pace Lari</div>
+          <div class="stat-value" id="ov-run-pace">--:-- /km</div>
+          <div class="stat-sub" id="ov-run-pace-sub">Belum ada sesi minggu ini</div>
+        </div>
+      </div>
+
+      <!-- Fokus Split Hari Ini -->
+      <div class="card today-banner">
+        <div>
+          <div class="today-label" id="ov-today-date">Hari Ini</div>
+          <div class="today-title-row">
+            <h3>Fokus Split Hari Ini</h3>
+            <span id="ov-today-split-badge" class="badge badge-push">Push</span>
+          </div>
+          <p class="today-desc" id="ov-today-muscles">Dada, Bahu, Tricep</p>
+        </div>
+        <div class="today-actions">
+          <a href="./pages/gym.html" class="btn btn-primary">+ Catat Gym</a>
+          <a href="./pages/run.html" class="btn btn-cyan">+ Catat Lari</a>
+          <a href="./pages/tools.html" class="btn btn-ghost">Buka Rest Timer</a>
+        </div>
+      </div>
+
+      <!-- Progres Target Mingguan -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Progres Target Minggu Ini</h3>
+          <a href="./pages/progress.html" class="card-meta" style="color:var(--run); text-decoration:none;">Atur Target &amp; Lihat PR →</a>
+        </div>
+        <div id="ov-goals-strip" class="goal-list"></div>
+      </div>
+
+      <!-- Navigasi Modul Cepat -->
+      <div class="module-link-grid">
+        <a href="./pages/gym.html" class="module-link-card">
+          <span class="badge badge-push">Gym PPL</span>
+          <h4>Gym Tracker</h4>
+          <p>Atur split mingguan Push/Pull/Legs, input target vs hasil reps &amp; beban, serta hitung volume.</p>
+        </a>
+        <a href="./pages/run.html" class="module-link-card">
+          <span class="badge badge-run-easy">Running</span>
+          <h4>Run Tracker</h4>
+          <p>Catat jarak, durasi, jenis lari, hitung pace otomatis (mm:ss /km), dan pantau rekor pace.</p>
+        </a>
+        <a href="./pages/progress.html" class="module-link-card">
+          <span class="badge badge-legs">Analytics</span>
+          <h4>Body, PR &amp; Target</h4>
+          <p>Rekor pribadi (PR) Gym &amp; Lari otomatis, catatan berat badan / body fat, dan target mingguan.</p>
+        </a>
+        <a href="./pages/tools.html" class="module-link-card">
+          <span class="badge badge-warning">Utilities</span>
+          <h4>Tools &amp; Rest Timer</h4>
+          <p>Rest timer gym dengan bunyi beep, kalkulator 1RM &amp; plat barbel, prediksi race, dan HR zones.</p>
+        </a>
+      </div>
+
+      <!-- Aktivitas Terbaru -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Aktivitas Terbaru</h3>
+          <span class="card-meta">Gabungan catatan Gym, Lari &amp; Body Metrics terakhir</span>
+        </div>
+        <div id="ov-recent-list" class="activity-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Scripts Modular -->
+  <script src="./js/storage.js"></script>
+  <script src="./js/auth.js"></script>
+  <script src="./js/layout.js"></script>
+  <script src="./js/gym.js"></script>
+  <script src="./js/run.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

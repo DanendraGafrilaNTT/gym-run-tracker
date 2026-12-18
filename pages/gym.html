@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gym (Push / Pull / Legs) — Gym &amp; Run Tracker</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body data-page="gym">
+  <div class="app-shell">
+    <header id="app-header" class="topbar"></header>
+
+    <main class="main-container">
+      <div class="section-head">
+        <div>
+          <h2>Gym Tracker — Split Mingguan</h2>
+          <p>Atur jadwal Push / Pull / Legs, catat target vs hasil, dan pantau total volume latihan</p>
+        </div>
+      </div>
+
+      <!-- Jadwal Split Mingguan -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Jadwal Split Mingguan</h3>
+          <span class="card-meta">Klik hari untuk pilih preset atau ubah dropdown untuk menyesuaikan jadwal</span>
+        </div>
+        <div id="gym-weekly-strip" class="week-strip"></div>
+      </div>
+
+      <!-- Preset Cepat Split -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Preset Cepat Kategori Split</h3>
+          <span class="card-meta">Pilih kategori untuk memunculkan rekomendasi gerakan cepat</span>
+        </div>
+        <div id="gym-preset-grid" class="preset-grid"></div>
+        <div id="gym-rest-hint" class="alert alert-info" style="display:none; margin-top:12px;">
+          Hari <strong>Rest / Opsional</strong> aktif — fokus pemulihan, stretching, atau lari ringan (Recovery Run). Anda tetap bisa mencatat latihan opsional di bawah.
+        </div>
+      </div>
+
+      <!-- Form Input Latihan Gym -->
+      <div class="card" id="gym-form-card">
+        <div class="card-header">
+          <h3 id="gym-form-title">Catat Latihan Gym</h3>
+          <span class="card-meta">Volume &amp; status pencapaian dihitung otomatis</span>
+        </div>
+
+        <form id="gym-form" class="form-grid">
+          <div class="form-group">
+            <label for="gym-date">Tanggal</label>
+            <input type="date" id="gym-date" required />
+            <span class="field-hint">Hari otomatis: <strong id="gym-day-auto">-</strong></span>
+          </div>
+
+          <div class="form-group">
+            <label for="gym-split">Kategori Split</label>
+            <select id="gym-split" required>
+              <option value="Push">Push (Dada, Bahu, Tricep)</option>
+              <option value="Pull">Pull (Punggung, Bicep)</option>
+              <option value="Legs">Legs (Kaki, Glutes, Betis)</option>
+            </select>
+          </div>
+
+          <div class="form-group full">
+            <label for="gym-exercise">Nama Gerakan</label>
+            <input
+              type="text"
+              id="gym-exercise"
+              placeholder="Contoh: Bench Press / Pull-Up / Barbell Squat"
+              required
+            />
+            <div id="gym-exercise-chips" class="chip-list"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="gym-target-reps">Target Reps</label>
+            <input type="number" id="gym-target-reps" min="0" step="1" placeholder="Contoh: 12" required />
+          </div>
+
+          <div class="form-group">
+            <label for="gym-target-weight">Target Beban (kg)</label>
+            <input type="number" id="gym-target-weight" min="0" step="0.5" placeholder="Contoh: 40" required />
+          </div>
+
+          <div class="form-group">
+            <label for="gym-actual-reps">Reps Tercapai</label>
+            <input type="number" id="gym-actual-reps" min="0" step="1" placeholder="Contoh: 12" required />
+          </div>
+
+          <div class="form-group">
+            <label for="gym-actual-weight">Beban Terangkat (kg)</label>
+            <input type="number" id="gym-actual-weight" min="0" step="0.5" placeholder="Contoh: 40" required />
+          </div>
+
+          <!-- Live Preview Volume & Status -->
+          <div class="form-group full">
+            <div class="live-calc-box">
+              <div>
+                <div class="live-calc-label">Estimasi Volume (Beban × Reps)</div>
+                <div class="live-calc-value" id="gym-preview-volume">0 kg·reps</div>
+              </div>
+              <div class="live-calc-right">
+                <div class="live-calc-label">Status Target</div>
+                <span id="gym-preview-status" class="badge badge-neutral">Menunggu input</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group full">
+            <label for="gym-notes">Catatan Singkat (Opsional)</label>
+            <input
+              type="text"
+              id="gym-notes"
+              placeholder="Contoh: Set 3 agak berat, minggu depan naik 2.5 kg"
+            />
+          </div>
+
+          <div class="form-actions full">
+            <button type="button" id="gym-cancel-edit" class="btn btn-ghost" style="display:none;">
+              Batal Edit
+            </button>
+            <button type="submit" id="gym-submit-btn" class="btn btn-primary">
+              Simpan Latihan
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Riwayat Gym -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Riwayat Latihan Gym</h3>
+          <span class="card-meta" id="gym-filter-count">0 latihan</span>
+        </div>
+
+        <div class="filter-bar">
+          <input type="date" id="gym-filter-date" aria-label="Filter tanggal gym" />
+          <select id="gym-filter-split" aria-label="Filter kategori split">
+            <option value="">Semua Split</option>
+            <option value="Push">Push</option>
+            <option value="Pull">Pull</option>
+            <option value="Legs">Legs</option>
+          </select>
+          <input
+            type="search"
+            id="gym-filter-search"
+            placeholder="Cari nama gerakan atau catatan..."
+            aria-label="Cari gerakan gym"
+          />
+          <button type="button" id="gym-filter-reset" class="btn btn-ghost btn-sm">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal / Hari</th>
+                <th>Split</th>
+                <th>Gerakan &amp; Catatan</th>
+                <th>Target</th>
+                <th>Hasil &amp; Volume</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="gym-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/gym.js"></script>
+</body>
+</html>

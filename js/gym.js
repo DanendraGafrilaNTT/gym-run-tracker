@@ -1,0 +1,588 @@
+/**
+ * gym.js
+ * Modul Gym dengan Split Mingguan (Push / Pull / Legs / Rest),
+ * input plan vs hasil (reps & kg), hitung volume & status pencapaian otomatis,
+ * serta filter dan CRUD riwayat latihan.
+ */
+(function (global) {
+  "use strict";
+
+  const SPLIT_PRESETS = {
+    Push: {
+      label: "Push",
+      muscles: "Dada, Bahu, Tricep",
+      badgeClass: "badge-push",
+      exercises: [
+        "Bench Press",
+        "Incline Dumbbell Press",
+        "Overhead Press",
+        "Lateral Raise",
+        "Tricep Pushdown",
+        "Dips"
+      ]
+    },
+    Pull: {
+      label: "Pull",
+      muscles: "Punggung, Bicep",
+      badgeClass: "badge-pull",
+      exercises: [
+        "Pull-Up",
+        "Barbell Row",
+        "Lat Pulldown",
+        "Seated Cable Row",
+        "Face Pull",
+        "Barbell Curl"
+      ]
+    },
+    Legs: {
+      label: "Legs",
+      muscles: "Kaki, Glutes, Betis",
+      badgeClass: "badge-legs",
+      exercises: [
+        "Barbell Squat",
+        "Romanian Deadlift",
+        "Leg Press",
+        "Bulgarian Split Squat",
+        "Leg Curl",
+        "Standing Calf Raise"
+      ]
+    },
+    Rest: {
+      label: "Rest / Opsional",
+      muscles: "Pemulihan, Stretching, Mobilitas / Kardio Ringan",
+      badgeClass: "badge-rest",
+      exercises: [
+        "Stretching & Mobilitas",
+        "Core / Plank",
+        "Foam Rolling"
+      ]
+    }
+  };
+
+  const WEEK_ORDER = [
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+    "Minggu"
+  ];
+
+  let editingGymId = null;
+  let activePreset = "Push";
+  let onDataChangedCallback = null;
+  let initialized = false;
+
+  function calculateVolume(weightKg, reps) {
+    const w = Number(weightKg) || 0;
+    const r = Number(reps) || 0;
+    return Math.round(w * r * 100) / 100;
+  }
+
+  function isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight) {
+    const tR = Number(targetReps) || 0;
+    const tW = Number(targetWeight) || 0;
+    const aR = Number(actualReps) || 0;
+    const aW = Number(actualWeight) || 0;
+    return aR >= tR && aW >= tW && (aR > 0 || aW > 0);
+  }
+
+  function formatNumber(num) {
+    return (Number(num) || 0).toLocaleString("id-ID", {
+      maximumFractionDigits: 2
+    });
+  }
+
+  function getSplitBadgeClass(split) {
+    return (SPLIT_PRESETS[split] && SPLIT_PRESETS[split].badgeClass) || "badge-rest";
+  }
+
+  function updateGymDayDisplay() {
+    const dateInput = document.getElementById("gym-date");
+    const dayEl = document.getElementById("gym-day-auto");
+    if (!dateInput || !dayEl) return;
+    const dayName = StorageService.getIndonesianDay(dateInput.value);
+    dayEl.textContent = dayName;
+  }
+
+  function updateGymLivePreview() {
+    const targetReps = Number(document.getElementById("gym-target-reps").value) || 0;
+    const targetWeight = Number(document.getElementById("gym-target-weight").value) || 0;
+    const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
+    const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
+
+    const volume = calculateVolume(actualWeight, actualReps);
+    const achieved = isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight);
+
+    const volEl = document.getElementById("gym-preview-volume");
+    const statusEl = document.getElementById("gym-preview-status");
+
+    if (volEl) {
+      volEl.textContent = `${formatNumber(volume)} kg·reps`;
+    }
+    if (statusEl) {
+      if (actualReps === 0 && actualWeight === 0 && targetReps === 0 && targetWeight === 0) {
+        statusEl.className = "badge badge-neutral";
+        statusEl.textContent = "Menunggu input";
+      } else if (achieved) {
+        statusEl.className = "badge badge-success";
+        statusEl.textContent = "Tercapai";
+      } else {
+        statusEl.className = "badge badge-warning";
+        statusEl.textContent = "Di bawah target";
+      }
+    }
+  }
+
+  function renderPresetCards() {
+    const container = document.getElementById("gym-preset-grid");
+    const restHint = document.getElementById("gym-rest-hint");
+    if (!container) return;
+
+    container.innerHTML = Object.keys(SPLIT_PRESETS)
+      .map((key) => {
+        const preset = SPLIT_PRESETS[key];
+        const isActive = activePreset === key;
+        return `
+          <button
+            type="button"
+            class="preset-card ${isActive ? "active" : ""}"
+            data-preset="${key}"
+          >
+            <div class="preset-head">
+              <span class="badge ${preset.badgeClass}">${preset.label}</span>
+              ${isActive ? '<span class="preset-active-dot">Aktif</span>' : ""}
+            </div>
+            <div class="preset-desc">${preset.muscles}</div>
+          </button>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll(".preset-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectPreset(btn.dataset.preset);
+      });
+    });
+
+    if (restHint) {
+      restHint.style.display = activePreset === "Rest" ? "block" : "none";
+    }
+
+    renderExerciseChips();
+  }
+
+  function renderExerciseChips() {
+    const chipWrap = document.getElementById("gym-exercise-chips");
+    if (!chipWrap) return;
+
+    const preset = SPLIT_PRESETS[activePreset] || SPLIT_PRESETS.Push;
+    chipWrap.innerHTML = preset.exercises
+      .map(
+        (name) =>
+          `<button type="button" class="chip-btn" data-exercise="${StorageService.escapeHtml(name)}">${StorageService.escapeHtml(name)}</button>`
+      )
+      .join("");
+
+    chipWrap.querySelectorAll(".chip-btn").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const input = document.getElementById("gym-exercise");
+        if (input) {
+          input.value = chip.dataset.exercise;
+          input.focus();
+        }
+      });
+    });
+  }
+
+  function selectPreset(presetKey) {
+    if (!SPLIT_PRESETS[presetKey]) return;
+    activePreset = presetKey;
+
+    const splitSelect = document.getElementById("gym-split");
+    if (splitSelect && (presetKey === "Push" || presetKey === "Pull" || presetKey === "Legs")) {
+      splitSelect.value = presetKey;
+    }
+
+    renderPresetCards();
+  }
+
+  function renderWeeklySchedule() {
+    const container = document.getElementById("gym-weekly-strip");
+    if (!container) return;
+
+    const weeklySplit = StorageService.getWeeklySplit();
+    const todayName = StorageService.getIndonesianDay(StorageService.getTodayISO());
+
+    container.innerHTML = WEEK_ORDER.map((day) => {
+      const splitKey = weeklySplit[day] || "Rest";
+      const preset = SPLIT_PRESETS[splitKey] || SPLIT_PRESETS.Rest;
+      const isToday = day === todayName;
+      return `
+        <div class="week-day-card ${isToday ? "is-today" : ""}" data-day="${day}" data-split="${splitKey}">
+          <div class="week-day-top">
+            <span class="week-day-name">${day.slice(0, 3)}</span>
+            ${isToday ? '<span class="today-pill">Hari ini</span>' : ""}
+          </div>
+          <select class="week-day-select" data-day="${day}" aria-label="Split hari ${day}">
+            <option value="Push" ${splitKey === "Push" ? "selected" : ""}>Push</option>
+            <option value="Pull" ${splitKey === "Pull" ? "selected" : ""}>Pull</option>
+            <option value="Legs" ${splitKey === "Legs" ? "selected" : ""}>Legs</option>
+            <option value="Rest" ${splitKey === "Rest" ? "selected" : ""}>Rest</option>
+          </select>
+          <span class="badge ${preset.badgeClass} week-day-badge">${preset.label}</span>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".week-day-select").forEach((sel) => {
+      sel.addEventListener("change", (e) => {
+        const current = StorageService.getWeeklySplit();
+        current[e.target.dataset.day] = e.target.value;
+        StorageService.saveWeeklySplit(current);
+        selectPreset(e.target.value);
+        renderWeeklySchedule();
+        notifyChange();
+        if (global.AppUI && global.AppUI.showToast) {
+          global.AppUI.showToast(`Jadwal ${e.target.dataset.day} diubah ke ${e.target.value}.`, "info");
+        }
+      });
+    });
+
+    container.querySelectorAll(".week-day-card").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.tagName === "SELECT") return;
+        selectPreset(card.dataset.split);
+      });
+    });
+  }
+
+  function resetGymForm() {
+    editingGymId = null;
+    const form = document.getElementById("gym-form");
+    if (form) form.reset();
+
+    const dateInput = document.getElementById("gym-date");
+    if (dateInput) dateInput.value = StorageService.getTodayISO();
+
+    const todayName = StorageService.getIndonesianDay(StorageService.getTodayISO());
+    const todaySplit = StorageService.getWeeklySplit()[todayName];
+    const defaultSplit =
+      todaySplit === "Push" || todaySplit === "Pull" || todaySplit === "Legs"
+        ? todaySplit
+        : "Push";
+
+    const splitSelect = document.getElementById("gym-split");
+    if (splitSelect) splitSelect.value = defaultSplit;
+    activePreset = todaySplit || "Push";
+
+    const titleEl = document.getElementById("gym-form-title");
+    const submitBtn = document.getElementById("gym-submit-btn");
+    const cancelBtn = document.getElementById("gym-cancel-edit");
+
+    if (titleEl) titleEl.textContent = "Catat Latihan Gym";
+    if (submitBtn) submitBtn.textContent = "Simpan Latihan";
+    if (cancelBtn) cancelBtn.style.display = "none";
+
+    updateGymDayDisplay();
+    renderPresetCards();
+    updateGymLivePreview();
+  }
+
+  function startEditGym(id) {
+    const item = StorageService.getGymLogs().find((log) => log.id === id);
+    if (!item) return;
+
+    editingGymId = id;
+    document.getElementById("gym-date").value = item.date || StorageService.getTodayISO();
+    document.getElementById("gym-split").value = item.split || "Push";
+    document.getElementById("gym-exercise").value = item.exercise || "";
+    document.getElementById("gym-target-reps").value = item.targetReps ?? "";
+    document.getElementById("gym-target-weight").value = item.targetWeight ?? "";
+    document.getElementById("gym-actual-reps").value = item.actualReps ?? "";
+    document.getElementById("gym-actual-weight").value = item.actualWeight ?? "";
+    document.getElementById("gym-notes").value = item.notes || "";
+
+    activePreset = item.split || "Push";
+    document.getElementById("gym-form-title").textContent = "Edit Latihan Gym";
+    document.getElementById("gym-submit-btn").textContent = "Perbarui Latihan";
+    document.getElementById("gym-cancel-edit").style.display = "inline-flex";
+
+    updateGymDayDisplay();
+    renderPresetCards();
+    updateGymLivePreview();
+
+    document.getElementById("gym-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handleGymSubmit(e) {
+    e.preventDefault();
+
+    const date = document.getElementById("gym-date").value;
+    const split = document.getElementById("gym-split").value;
+    const exercise = document.getElementById("gym-exercise").value.trim();
+    const targetReps = Number(document.getElementById("gym-target-reps").value) || 0;
+    const targetWeight = Number(document.getElementById("gym-target-weight").value) || 0;
+    const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
+    const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
+    const notes = document.getElementById("gym-notes").value.trim();
+
+    if (!date || !exercise) {
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast("Tanggal dan Nama Gerakan wajib diisi.", "error");
+      }
+      return;
+    }
+
+    const payload = {
+      date,
+      day: StorageService.getIndonesianDay(date),
+      split,
+      exercise,
+      targetReps,
+      targetWeight,
+      actualReps,
+      actualWeight,
+      volume: calculateVolume(actualWeight, actualReps),
+      achieved: isTargetAchieved(targetReps, targetWeight, actualReps, actualWeight),
+      notes
+    };
+
+    if (editingGymId) {
+      StorageService.updateGymLog(editingGymId, payload);
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast(`Latihan "${exercise}" berhasil diperbarui.`, "success");
+      }
+    } else {
+      StorageService.addGymLog(payload);
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast(`Latihan "${exercise}" berhasil disimpan!`, "success");
+      }
+    }
+
+    resetGymForm();
+    renderGymHistory();
+    notifyChange();
+  }
+
+  function confirmDeleteGym(id) {
+    const item = StorageService.getGymLogs().find((log) => log.id === id);
+    if (!item) return;
+
+    const doDelete = () => {
+      StorageService.deleteGymLog(id);
+      if (editingGymId === id) resetGymForm();
+      renderGymHistory();
+      notifyChange();
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast(`Latihan "${item.exercise}" dihapus.`, "info");
+      }
+    };
+
+    if (global.AppUI && global.AppUI.openConfirmModal) {
+      global.AppUI.openConfirmModal(
+        "Hapus Catatan Gym?",
+        `Data "${item.exercise}" (${StorageService.formatDateID(item.date)}) akan dihapus permanen dari penyimpanan lokal.`,
+        doDelete
+      );
+    } else if (confirm(`Hapus latihan "${item.exercise}"?`)) {
+      doDelete();
+    }
+  }
+
+  function renderGymHistory() {
+    const tbody = document.getElementById("gym-tbody");
+    const countEl = document.getElementById("gym-filter-count");
+    if (!tbody) return;
+
+    const allLogs = StorageService.getGymLogs().sort((a, b) => {
+      const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    });
+
+    const dateFilter = document.getElementById("gym-filter-date").value;
+    const splitFilter = document.getElementById("gym-filter-split").value;
+    const searchKeyword = document.getElementById("gym-filter-search").value.trim().toLowerCase();
+
+    const filtered = allLogs.filter((item) => {
+      if (dateFilter && item.date !== dateFilter) return false;
+      if (splitFilter && item.split !== splitFilter) return false;
+      if (searchKeyword) {
+        const hay = `${item.exercise || ""} ${item.notes || ""}`.toLowerCase();
+        if (!hay.includes(searchKeyword)) return false;
+      }
+      return true;
+    });
+
+    if (countEl) {
+      const totalVol = filtered.reduce(
+        (sum, item) => sum + calculateVolume(item.actualWeight, item.actualReps),
+        0
+      );
+      countEl.textContent = `${filtered.length} latihan • Total volume ${formatNumber(totalVol)} kg·reps`;
+    }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="empty-state">
+            Belum ada catatan latihan yang cocok. Gunakan form di atas untuk mencatat latihan pertamamu.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((item) => {
+        const vol = calculateVolume(item.actualWeight, item.actualReps);
+        const achieved = isTargetAchieved(
+          item.targetReps,
+          item.targetWeight,
+          item.actualReps,
+          item.actualWeight
+        );
+        const dayName = item.day || StorageService.getIndonesianDay(item.date);
+
+        return `
+          <tr>
+            <td class="nowrap">
+              <div class="cell-primary">${StorageService.escapeHtml(StorageService.formatDateID(item.date))}</div>
+              <div class="cell-sub">${StorageService.escapeHtml(dayName)}</div>
+            </td>
+            <td><span class="badge ${getSplitBadgeClass(item.split)}">${StorageService.escapeHtml(item.split)}</span></td>
+            <td>
+              <div class="cell-primary">${StorageService.escapeHtml(item.exercise)}</div>
+              ${item.notes ? `<div class="cell-sub">${StorageService.escapeHtml(item.notes)}</div>` : ""}
+            </td>
+            <td class="nowrap">
+              <div class="cell-primary">${formatNumber(item.targetReps)} reps × ${formatNumber(item.targetWeight)} kg</div>
+              <div class="cell-sub">Target</div>
+            </td>
+            <td class="nowrap">
+              <div class="cell-primary">${formatNumber(item.actualReps)} reps × ${formatNumber(item.actualWeight)} kg</div>
+              <div class="cell-sub">Vol: <strong>${formatNumber(vol)}</strong> kg·reps</div>
+            </td>
+            <td>
+              <span class="badge ${achieved ? "badge-success" : "badge-warning"}">
+                ${achieved ? "Tercapai" : "Di bawah target"}
+              </span>
+            </td>
+            <td class="nowrap">
+              <div class="action-group">
+                <button type="button" class="btn btn-sm btn-ghost" data-edit-gym="${item.id}">Edit</button>
+                <button type="button" class="btn btn-sm btn-danger" data-delete-gym="${item.id}">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tbody.querySelectorAll("[data-edit-gym]").forEach((btn) => {
+      btn.addEventListener("click", () => startEditGym(btn.dataset.editGym));
+    });
+    tbody.querySelectorAll("[data-delete-gym]").forEach((btn) => {
+      btn.addEventListener("click", () => confirmDeleteGym(btn.dataset.deleteGym));
+    });
+  }
+
+  function getWeeklyGymStats() {
+    const logs = StorageService.getGymLogs().filter((item) =>
+      StorageService.isInCurrentWeek(item.date)
+    );
+    const uniqueDates = new Set(logs.map((item) => item.date).filter(Boolean));
+    const totalVolume = logs.reduce(
+      (sum, item) => sum + calculateVolume(item.actualWeight, item.actualReps),
+      0
+    );
+    const achievedCount = logs.filter((item) =>
+      isTargetAchieved(item.targetReps, item.targetWeight, item.actualReps, item.actualWeight)
+    ).length;
+
+    return {
+      sessionCount: uniqueDates.size,
+      exerciseCount: logs.length,
+      totalVolume,
+      achievedCount
+    };
+  }
+
+  function notifyChange() {
+    if (typeof onDataChangedCallback === "function") {
+      onDataChangedCallback();
+    }
+  }
+
+  function init(onChange) {
+    onDataChangedCallback = onChange;
+
+    if (!initialized) {
+      initialized = true;
+
+      document.getElementById("gym-date").addEventListener("change", updateGymDayDisplay);
+      document.getElementById("gym-split").addEventListener("change", (e) => {
+        activePreset = e.target.value;
+        renderPresetCards();
+      });
+
+      ["gym-target-reps", "gym-target-weight", "gym-actual-reps", "gym-actual-weight"].forEach(
+        (id) => {
+          document.getElementById(id).addEventListener("input", updateGymLivePreview);
+        }
+      );
+
+      document.getElementById("gym-form").addEventListener("submit", handleGymSubmit);
+      document.getElementById("gym-cancel-edit").addEventListener("click", resetGymForm);
+
+      document.getElementById("gym-filter-date").addEventListener("change", renderGymHistory);
+      document.getElementById("gym-filter-split").addEventListener("change", renderGymHistory);
+      document.getElementById("gym-filter-search").addEventListener("input", renderGymHistory);
+      document.getElementById("gym-filter-reset").addEventListener("click", () => {
+        document.getElementById("gym-filter-date").value = "";
+        document.getElementById("gym-filter-split").value = "";
+        document.getElementById("gym-filter-search").value = "";
+        renderGymHistory();
+      });
+    }
+
+    renderWeeklySchedule();
+    resetGymForm();
+    renderGymHistory();
+  }
+
+  function refresh() {
+    renderWeeklySchedule();
+    renderPresetCards();
+    renderGymHistory();
+  }
+
+  global.GymModule = {
+    SPLIT_PRESETS,
+    calculateVolume,
+    isTargetAchieved,
+    getWeeklyGymStats,
+    selectPreset,
+    init,
+    refresh
+  };
+
+  // Auto-init saat dibuka sebagai halaman modular pages/gym.html
+  document.addEventListener("DOMContentLoaded", async () => {
+    if (document.body.dataset.page !== "gym") return;
+    const session = AuthService.requireAuth("../index.html");
+    if (!session) return;
+
+    AppUI.renderHeader({
+      activePage: "gym",
+      isSubPage: true,
+      session,
+      onDataRefresh: refresh
+    });
+
+    await StorageService.initDB();
+    init();
+  });
+})(window);

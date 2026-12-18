@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Body, PR &amp; Target — Gym &amp; Run Tracker</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body data-page="progress">
+  <div class="app-shell">
+    <header id="app-header" class="topbar"></header>
+
+    <main class="main-container">
+      <div class="section-head">
+        <div>
+          <h2>Body Metrics, Personal Records &amp; Target</h2>
+          <p>Pantau progres target mingguan/bulanan, rekor pribadi (PR) otomatis, dan catatan berat badan</p>
+        </div>
+      </div>
+
+      <!-- Target Progress & Pengaturan Target -->
+      <div class="two-col-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>Progres Target Aktif</h3>
+            <span class="card-meta">Dihitung otomatis dari catatan Gym, Lari &amp; Body</span>
+          </div>
+          <div id="goals-progress-list" class="goal-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Atur Target Pribadi</h3>
+            <span class="card-meta">Tersimpan di data/data.json</span>
+          </div>
+          <form id="goals-form" class="form-grid">
+            <div class="form-group">
+              <label for="goal-gym-week">Target Sesi Gym / Minggu</label>
+              <input type="number" id="goal-gym-week" min="1" max="14" step="1" required />
+            </div>
+            <div class="form-group">
+              <label for="goal-run-week">Target Lari / Minggu (km)</label>
+              <input type="number" id="goal-run-week" min="1" step="0.5" required />
+            </div>
+            <div class="form-group">
+              <label for="goal-run-month">Target Lari / Bulan (km)</label>
+              <input type="number" id="goal-run-month" min="1" step="1" required />
+            </div>
+            <div class="form-group">
+              <label for="goal-weight">Target Berat Badan (kg)</label>
+              <input type="number" id="goal-weight" min="20" max="250" step="0.1" required />
+            </div>
+            <div class="form-actions full">
+              <button type="submit" class="btn btn-primary">Simpan Target</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Personal Records (PR) Otomatis -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Personal Records (PR) — Lari</h3>
+          <span class="card-meta">Rekor otomatis dari riwayat Run Tracker</span>
+        </div>
+        <div id="run-pr-grid" class="pr-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Personal Records (PR) — Gym</h3>
+          <span class="card-meta">Beban terberat &amp; estimasi 1RM (rumus Epley) per gerakan</span>
+        </div>
+        <div id="gym-pr-grid" class="pr-grid"></div>
+      </div>
+
+      <!-- Body Metrics Tracker -->
+      <div class="card" id="body-form-card">
+        <div class="card-header">
+          <h3 id="body-form-title">Catat Progres Berat Badan &amp; Body Metrics</h3>
+          <span class="card-meta">Lacak tren bulking, cutting, atau maintenance</span>
+        </div>
+
+        <form id="body-form" class="form-grid">
+          <div class="form-group">
+            <label for="body-date">Tanggal</label>
+            <input type="date" id="body-date" required />
+            <span class="field-hint">Hari otomatis: <strong id="body-day-auto">-</strong></span>
+          </div>
+          <div class="form-group">
+            <label for="body-weight">Berat Badan (kg)</label>
+            <input type="number" id="body-weight" min="20" max="250" step="0.1" placeholder="Contoh: 68.5" required />
+          </div>
+          <div class="form-group">
+            <label for="body-fat">Body Fat % (Opsional)</label>
+            <input type="number" id="body-fat" min="3" max="60" step="0.1" placeholder="Contoh: 16.5" />
+          </div>
+          <div class="form-group">
+            <label for="body-waist">Lingkar Pinggang cm (Opsional)</label>
+            <input type="number" id="body-waist" min="40" max="200" step="0.5" placeholder="Contoh: 80" />
+          </div>
+          <div class="form-group full">
+            <label for="body-notes">Catatan (Opsional)</label>
+            <input type="text" id="body-notes" placeholder="Contoh: Timbang pagi sebelum sarapan, fase cutting minggu ke-3" />
+          </div>
+          <div class="form-actions full">
+            <button type="button" id="body-cancel-edit" class="btn btn-ghost" style="display:none;">Batal Edit</button>
+            <button type="submit" id="body-submit-btn" class="btn btn-primary">Simpan Catatan</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Riwayat Body Metrics -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Riwayat Body Metrics</h3>
+          <span class="card-meta" id="body-count">0 catatan</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal / Hari</th>
+                <th>Berat Badan</th>
+                <th>Perubahan</th>
+                <th>Body Fat</th>
+                <th>Pinggang</th>
+                <th>Catatan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="body-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/gym.js"></script>
+  <script src="../js/run.js"></script>
+  <script src="../js/progress.js"></script>
+</body>
+</html>

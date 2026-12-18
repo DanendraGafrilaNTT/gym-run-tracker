@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tools &amp; Timer — Gym &amp; Run Tracker</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body data-page="tools">
+  <div class="app-shell">
+    <header id="app-header" class="topbar"></header>
+
+    <main class="main-container">
+      <div class="section-head">
+        <div>
+          <h2>Tools Latihan — Gym &amp; Running</h2>
+          <p>Rest timer antar set dengan bunyi beep, kalkulator 1RM &amp; plat barbel, prediksi waktu race, dan zona HR</p>
+        </div>
+      </div>
+
+      <!-- Baris 1: Rest Timer & 1RM + Plate Calculator -->
+      <div class="two-col-grid">
+        <!-- Rest Timer Gym -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Gym Rest Timer</h3>
+            <span class="card-meta">Bunyi beep otomatis saat waktu istirahat habis</span>
+          </div>
+
+          <div class="timer-display-box">
+            <div id="timer-digits" class="timer-digits">01:30</div>
+            <div id="timer-status" class="cell-sub" style="margin-top:6px;">Siap — pilih preset atau tekan Mulai</div>
+            <div class="timer-bar-wrap">
+              <div id="timer-bar" class="timer-bar-fill"></div>
+            </div>
+          </div>
+
+          <div class="timer-presets">
+            <button type="button" class="btn btn-ghost btn-sm" data-preset-sec="30">30 dtk</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset-sec="60">60 dtk</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset-sec="90">90 dtk</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset-sec="120">2 mnt</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-preset-sec="180">3 mnt</button>
+          </div>
+
+          <div class="timer-controls">
+            <button type="button" id="timer-start-btn" class="btn btn-primary">Mulai</button>
+            <button type="button" id="timer-plus15-btn" class="btn btn-ghost">+15 dtk</button>
+            <button type="button" id="timer-reset-btn" class="btn btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <!-- 1RM & Barbell Plate Calculator -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Kalkulator 1RM &amp; Plat Barbel</h3>
+            <span class="card-meta">Rumus Epley + rekomendasi plat per sisi (bar 20 kg)</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="calc-weight">Beban Angkatan (kg)</label>
+              <input type="number" id="calc-weight" min="2.5" step="0.5" value="60" />
+            </div>
+            <div class="form-group">
+              <label for="calc-reps">Jumlah Reps</label>
+              <input type="number" id="calc-reps" min="1" max="30" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="live-calc-box" style="margin-top:14px;">
+            <div>
+              <div class="live-calc-label">Estimasi 1RM (Max 1 Rep)</div>
+              <div class="live-calc-value" id="calc-1rm-val">76 kg</div>
+            </div>
+            <div class="live-calc-right">
+              <div class="live-calc-label">Beban Kerja 80% (6–8 reps)</div>
+              <div class="live-calc-subval" id="calc-80-val">61 kg</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="cell-sub" style="margin-bottom:6px;">Zona Persentase Beban:</div>
+            <div id="calc-zone-table" class="pr-grid" style="grid-template-columns: repeat(2, 1fr);"></div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="cell-sub">Plat per sisi barbel (asumsi bar standar 20 kg) untuk beban input:</div>
+            <div id="plate-result" class="plate-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baris 2: Running Race Predictor & Heart Rate Zones -->
+      <div class="two-col-grid">
+        <!-- Pace & Race Time Predictor -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Prediksi Waktu Race Lari</h3>
+            <span class="card-meta">Hitung perkiraan waktu finish 5K, 10K, HM, dan Marathon</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Target Pace (mm:ss /km)</label>
+              <div class="duration-inputs">
+                <div class="input-unit">
+                  <input type="number" id="pred-pace-min" min="2" max="15" value="6" />
+                  <span>mnt</span>
+                </div>
+                <div class="input-unit">
+                  <input type="number" id="pred-pace-sec" min="0" max="59" value="0" />
+                  <span>dtk</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="pred-custom-km">Jarak Custom (km)</label>
+              <input type="number" id="pred-custom-km" min="0.5" step="0.1" value="5" />
+            </div>
+          </div>
+
+          <div class="live-calc-box run-theme" style="margin-top:14px;">
+            <div>
+              <div class="live-calc-label">Estimasi Waktu Jarak Custom</div>
+              <div class="live-calc-value pace-highlight" id="pred-custom-time">30:00</div>
+            </div>
+            <div class="live-calc-right">
+              <div class="live-calc-label">Kecepatan</div>
+              <div class="live-calc-subval" id="pred-speed">10,0 km/jam</div>
+            </div>
+          </div>
+
+          <div id="pred-race-list" style="margin-top:14px;"></div>
+        </div>
+
+        <!-- Heart Rate Zones Calculator -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Kalkulator Zona Detak Jantung (HR Zones)</h3>
+            <span class="card-meta">Panduan intensitas lari Zona 1–5 (Karvonen / Max HR)</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="hr-age">Usia (tahun)</label>
+              <input type="number" id="hr-age" min="12" max="90" value="24" />
+            </div>
+            <div class="form-group">
+              <label for="hr-rest">Resting HR bpm (Opsional)</label>
+              <input type="number" id="hr-rest" min="35" max="110" placeholder="Contoh: 60" />
+            </div>
+          </div>
+
+          <div class="cell-sub" id="hr-max-info" style="margin: 12px 0 10px;"></div>
+          <div id="hr-zones-list"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/run.js"></script>
+  <script src="../js/tools.js"></script>
+</body>
+</html>

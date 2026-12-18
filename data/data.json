@@ -1,0 +1,22 @@
+{
+  "app": "gym-run-tracker",
+  "version": 2,
+  "weeklySplit": {
+    "Senin": "Push",
+    "Selasa": "Pull",
+    "Rabu": "Legs",
+    "Kamis": "Rest",
+    "Jumat": "Push",
+    "Sabtu": "Pull",
+    "Minggu": "Legs"
+  },
+  "goals": {
+    "weeklyGymSessions": 4,
+    "weeklyRunKm": 20,
+    "monthlyRunKm": 80,
+    "targetWeightKg": 70
+  },
+  "gymLogs": [],
+  "runLogs": [],
+  "bodyLogs": []
+}
