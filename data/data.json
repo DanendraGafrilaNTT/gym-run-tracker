@@ -16,7 +16,27 @@
     "monthlyRunKm": 60,
     "targetWeightKg": 80
   },
-  "gymLogs": [],
+  "gymLogs": [
+    {
+      "date": "2026-12-18",
+      "day": "Jumat",
+      "split": "Legs",
+      "exercise": "Leg Extention",
+      "targetSets": 4,
+      "targetReps": 15,
+      "targetWeight": 40,
+      "actualSets": 4,
+      "actualReps": 15,
+      "actualWeight": 40,
+      "toFailure": true,
+      "volume": 2400,
+      "achieved": true,
+      "notes": "Fail in 23 last Reps",
+      "id": "gym_1797588511770_9w59f",
+      "createdAt": "2026-12-18T10:08:31.770Z"
+    }
+  ],
+  "cardioLogs": [],
   "runLogs": [
     {
       "date": "2026-12-16",
