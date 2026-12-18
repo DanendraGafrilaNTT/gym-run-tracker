@@ -3,62 +3,21 @@
   "version": 2,
   "weeklySplit": {
     "Senin": "Push",
-    "Selasa": "Rest",
-    "Rabu": "Pull",
+    "Selasa": "Pull",
+    "Rabu": "Legs",
     "Kamis": "Rest",
-    "Jumat": "Legs",
-    "Sabtu": "Rest",
-    "Minggu": "Rest"
+    "Jumat": "Push",
+    "Sabtu": "Pull",
+    "Minggu": "Legs"
   },
   "goals": {
-    "weeklyGymSessions": 3,
-    "weeklyRunKm": 15,
-    "monthlyRunKm": 60,
-    "targetWeightKg": 80
+    "weeklyGymSessions": 4,
+    "weeklyRunKm": 20,
+    "monthlyRunKm": 80,
+    "targetWeightKg": 70
   },
-  "gymLogs": [
-    {
-      "date": "2026-12-18",
-      "day": "Jumat",
-      "split": "Legs",
-      "exercise": "Leg Extention",
-      "targetReps": 3,
-      "targetWeight": 30,
-      "actualReps": 4,
-      "actualWeight": 30,
-      "volume": 120,
-      "achieved": true,
-      "notes": "",
-      "id": "gym_1797572981221_fmrf2",
-      "createdAt": "2026-12-18T05:49:41.221Z"
-    }
-  ],
-  "runLogs": [
-    {
-      "date": "2026-12-16",
-      "day": "Rabu",
-      "type": "Easy Run",
-      "distanceKm": 3.5,
-      "durationMin": 28,
-      "durationSec": 24,
-      "durationSeconds": 1704,
-      "paceSecPerKm": 486.9,
-      "speedKmh": 7.39,
-      "notes": "",
-      "id": "run_1797573163054_dn49t",
-      "createdAt": "2026-12-18T05:52:43.054Z"
-    }
-  ],
-  "bodyLogs": [
-    {
-      "date": "2026-12-18",
-      "day": "Jumat",
-      "weightKg": 86.1,
-      "bodyFatPct": null,
-      "waistCm": 40,
-      "notes": "Timbang saat pagi setelah sarapan. sekitar jam 10 pagi",
-      "id": "body_1797573052641_7i4rg",
-      "createdAt": "2026-12-18T05:50:52.641Z"
-    }
-  ]
+  "gymLogs": [],
+  "cardioLogs": [],
+  "runLogs": [],
+  "bodyLogs": []
 }

@@ -110,6 +110,16 @@
             </div>
           </div>
 
+          <!-- Flag Failure & Live Preview Volume -->
+          <div class="form-group full">
+            <label class="failure-toggle-box">
+              <input type="checkbox" id="gym-failure" />
+              <span>
+                <strong>Sampai Failure (To Failure)</strong> — tandai jika repetisi akhir dipaksa sampai tidak kuat mengangkat lagi
+              </span>
+            </label>
+          </div>
+
           <!-- Live Preview Volume & Status -->
           <div class="form-group full">
             <div class="live-calc-box">
@@ -120,7 +130,10 @@
               </div>
               <div class="live-calc-right">
                 <div class="live-calc-label">Status Target</div>
-                <span id="gym-preview-status" class="badge badge-neutral">Menunggu input</span>
+                <div class="action-group" style="justify-content:flex-end;">
+                  <span id="gym-preview-failure" class="badge badge-failure hidden">To Failure</span>
+                  <span id="gym-preview-status" class="badge badge-neutral">Menunggu input</span>
+                </div>
               </div>
             </div>
           </div>
@@ -183,6 +196,112 @@
               </tr>
             </thead>
             <tbody id="gym-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- =====================================================
+           KARDIO SESI GYM (TREADMILL / INCLINE WALK / DLL)
+           ===================================================== -->
+      <div class="section-head" style="margin-top:28px;">
+        <div>
+          <h2>Kardio Sesi Gym</h2>
+          <p>Catat sesi kardio setelah/sebelum angkat beban — incline, kecepatan, durasi, dan estimasi kalori otomatis (ACSM) atau input manual</p>
+        </div>
+      </div>
+
+      <div class="card" id="cardio-form-card">
+        <div class="card-header">
+          <h3 id="cardio-form-title">Catat Kardio Gym</h3>
+          <span class="card-meta">Kalori dihitung otomatis dari Incline, Kecepatan, Durasi &amp; Berat Badan (bisa override manual)</span>
+        </div>
+
+        <form id="cardio-form" class="form-grid">
+          <div class="form-group">
+            <label for="cardio-date">Tanggal</label>
+            <input type="date" id="cardio-date" required />
+            <span class="field-hint">Hari otomatis: <strong id="cardio-day-auto">-</strong></span>
+          </div>
+
+          <div class="form-group">
+            <label for="cardio-mode">Alat / Jenis Kardio</label>
+            <select id="cardio-mode" required>
+              <option value="Treadmill (Incline Walk)">Treadmill (Incline Walk)</option>
+              <option value="Treadmill (Jog / Run)">Treadmill (Jog / Run)</option>
+              <option value="Sepeda Statis">Sepeda Statis</option>
+              <option value="Stairmaster / Elliptical">Stairmaster / Elliptical</option>
+            </select>
+          </div>
+
+          <div class="form-group full">
+            <div class="form-triplet">
+              <div class="form-group">
+                <label for="cardio-incline">Incline (%)</label>
+                <input type="number" id="cardio-incline" min="0" max="30" step="0.5" value="12" placeholder="Contoh: 12" required />
+              </div>
+              <div class="form-group">
+                <label for="cardio-speed">Kecepatan (km/jam)</label>
+                <input type="number" id="cardio-speed" min="0.5" max="30" step="0.1" value="4.5" placeholder="Contoh: 4.5" required />
+              </div>
+              <div class="form-group">
+                <label for="cardio-duration">Durasi (Menit)</label>
+                <input type="number" id="cardio-duration" min="1" max="240" step="1" value="20" placeholder="Contoh: 20" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="cardio-calories">Kalori Manual kkal (Opsional)</label>
+            <input type="number" id="cardio-calories" min="0" step="1" placeholder="Kosongkan = hitung otomatis" />
+            <span class="field-hint">Isi jika ingin pakai angka dari layar treadmill</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cardio-notes">Catatan Singkat (Opsional)</label>
+            <input type="text" id="cardio-notes" placeholder="Contoh: 12-3-30 setelah sesi Push, keringat deras" />
+          </div>
+
+          <div class="form-group full">
+            <div class="live-calc-box run-theme">
+              <div>
+                <div class="live-calc-label">Estimasi Kalori Terbakar</div>
+                <div class="live-calc-value pace-highlight" id="cardio-preview-cal">0 kkal</div>
+                <div class="cell-sub" id="cardio-preview-meta">Rumus ACSM</div>
+              </div>
+              <div class="live-calc-right">
+                <div class="live-calc-label">Estimasi Jarak</div>
+                <div class="live-calc-subval" id="cardio-preview-dist">0,00 km</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions full">
+            <button type="button" id="cardio-cancel-edit" class="btn btn-ghost" style="display:none;">Batal Edit</button>
+            <button type="submit" id="cardio-submit-btn" class="btn btn-cyan">Simpan Kardio</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Riwayat Kardio Sesi Gym</h3>
+          <span class="card-meta" id="cardio-count">0 sesi</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal / Hari</th>
+                <th>Alat / Jenis</th>
+                <th>Incline</th>
+                <th>Kecepatan</th>
+                <th>Durasi &amp; Jarak</th>
+                <th>Kalori</th>
+                <th>Catatan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="cardio-tbody"></tbody>
           </table>
         </div>
       </div>

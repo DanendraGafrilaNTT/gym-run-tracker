@@ -60,29 +60,41 @@
       </div>
     `;
 
-    // Aktivitas Terbaru (Gabungan Gym, Lari & Body)
+    // Aktivitas Terbaru (Gabungan Gym, Kardio Gym, Lari & Body)
     const gymItems = StorageService.getGymLogs().map((item) => {
       const achieved = GymModule.isEntryAchieved(item);
       const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
       const vol = GymModule.getEntryVolume(item);
       return {
         sortKey: `${item.date || ""}_${item.createdAt || ""}`,
-        title: item.exercise || "Latihan Gym",
+        title: `${item.exercise || "Latihan Gym"}${item.toFailure ? " (To Failure)" : ""}`,
         meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • ${sets}×${item.actualReps} reps @ ${item.actualWeight} kg • Vol ${vol.toLocaleString("id-ID")} kg`,
         badge: item.split || "Gym",
         badgeClass: (GymModule.SPLIT_PRESETS[item.split] && GymModule.SPLIT_PRESETS[item.split].badgeClass) || "badge-push",
-        statusText: achieved ? "Tercapai" : "Di bawah target",
-        statusClass: achieved ? "badge-success" : "badge-warning"
+        statusText: item.toFailure ? "To Failure" : achieved ? "Tercapai" : "Di bawah target",
+        statusClass: item.toFailure ? "badge-failure" : achieved ? "badge-success" : "badge-warning"
       };
     });
+
+    const cardioItems = StorageService.getCardioLogs().map((item) => ({
+      sortKey: `${item.date || ""}_${item.createdAt || ""}`,
+      title: `${item.mode || "Kardio Gym"} — ${item.durationMin} menit`,
+      meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • Incline ${item.inclinePct}% • ${item.speedKmh} km/jam`,
+      badge: "Kardio",
+      badgeClass: "badge-run-tempo",
+      statusText: `${Number(item.calories || 0).toLocaleString("id-ID")} kkal`,
+      statusClass: "badge-neutral"
+    }));
 
     const runItems = StorageService.getRunLogs().map((item) => {
       const secs = item.durationSeconds || (Number(item.durationMin) || 0) * 60 + (Number(item.durationSec) || 0);
       const paceSec = item.distanceKm > 0 && secs > 0 ? secs / item.distanceKm : null;
+      const comp = item.companion || "Sendiri";
+      const compText = item.companionDetail ? `${comp}: ${item.companionDetail}` : comp;
       return {
         sortKey: `${item.date || ""}_${item.createdAt || ""}`,
         title: `${item.type || "Lari"} — ${RunModule.formatKm(item.distanceKm)} km`,
-        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • Durasi ${RunModule.formatDuration(secs)} • Pace ${RunModule.formatPace(paceSec)}`,
+        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • ${compText} • Durasi ${RunModule.formatDuration(secs)}`,
         badge: "Lari",
         badgeClass: "badge-run-easy",
         statusText: RunModule.formatPace(paceSec),
@@ -100,9 +112,9 @@
       statusClass: "badge-neutral"
     }));
 
-    const combined = [...gymItems, ...runItems, ...bodyItems]
+    const combined = [...gymItems, ...cardioItems, ...runItems, ...bodyItems]
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
-      .slice(0, 7);
+      .slice(0, 8);
 
     const listEl = document.getElementById("ov-recent-list");
     if (combined.length === 0) {

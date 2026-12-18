@@ -70,9 +70,65 @@
   ];
 
   let editingGymId = null;
+  let editingCardioId = null;
   let activePreset = "Push";
   let onDataChangedCallback = null;
   let initialized = false;
+
+  // --- Estimasi Kalori Kardio Treadmill (ACSM Metabolic Equation) ---
+  function getReferenceBodyWeightKg() {
+    const bodyLogs = [...StorageService.getBodyLogs()].sort((a, b) =>
+      String(b.date || "").localeCompare(String(a.date || ""))
+    );
+    if (bodyLogs.length > 0 && Number(bodyLogs[0].weightKg) > 0) {
+      return { weightKg: Number(bodyLogs[0].weightKg), source: "Body Log" };
+    }
+    const goals = StorageService.getGoals();
+    if (goals && Number(goals.targetWeightKg) > 0) {
+      return { weightKg: Number(goals.targetWeightKg), source: "Target BB" };
+    }
+    return { weightKg: 70, source: "Default" };
+  }
+
+  function estimateCardioCalories(inclinePct, speedKmh, durationMin, mode) {
+    const speed = Math.max(0, Number(speedKmh) || 0);
+    const incline = Math.max(0, Number(inclinePct) || 0);
+    const mins = Math.max(0, Number(durationMin) || 0);
+    const ref = getReferenceBodyWeightKg();
+
+    if (speed <= 0 || mins <= 0) {
+      return { calories: 0, distanceKm: 0, weightKg: ref.weightKg, weightSource: ref.source };
+    }
+
+    const distanceKm = Math.round(((speed * mins) / 60) * 100) / 100;
+    let met;
+
+    if (mode === "Sepeda Statis") {
+      // Estimasi MET sepeda statis berdasarkan kecepatan & resistensi/incline
+      met = 4.0 + speed * 0.22 + incline * 0.12;
+    } else if (mode === "Stairmaster / Elliptical") {
+      met = 5.5 + speed * 0.3 + incline * 0.18;
+    } else {
+      // ACSM Treadmill Metabolic Equation
+      const speedMetersPerMin = speed * (1000 / 60);
+      const grade = incline / 100;
+      const isRunning = mode === "Treadmill (Jog / Run)" || speed > 6.5;
+      const vo2 = isRunning
+        ? 3.5 + 0.2 * speedMetersPerMin + 0.9 * speedMetersPerMin * grade
+        : 3.5 + 0.1 * speedMetersPerMin + 1.8 * speedMetersPerMin * grade;
+      met = Math.max(1.5, vo2 / 3.5);
+    }
+
+    const kcalPerMin = (met * 3.5 * ref.weightKg) / 200;
+    const calories = Math.round(kcalPerMin * mins);
+
+    return {
+      calories,
+      distanceKm,
+      weightKg: ref.weightKg,
+      weightSource: ref.source
+    };
+  }
 
   function calculateVolume(weightKg, reps, sets = 1) {
     const s = Number(sets) || 0;
@@ -141,6 +197,12 @@
     const volEl = document.getElementById("gym-preview-volume");
     const formulaEl = document.getElementById("gym-preview-formula");
     const statusEl = document.getElementById("gym-preview-status");
+    const failEl = document.getElementById("gym-preview-failure");
+    const failCheckbox = document.getElementById("gym-failure");
+
+    if (failEl && failCheckbox) {
+      failEl.classList.toggle("hidden", !failCheckbox.checked);
+    }
 
     if (volEl) {
       volEl.textContent = `${formatNumber(volume)} kg`;
@@ -337,6 +399,7 @@
     document.getElementById("gym-actual-sets").value = item.actualSets ?? 1;
     document.getElementById("gym-actual-reps").value = item.actualReps ?? "";
     document.getElementById("gym-actual-weight").value = item.actualWeight ?? "";
+    document.getElementById("gym-failure").checked = Boolean(item.toFailure);
     document.getElementById("gym-notes").value = item.notes || "";
 
     activePreset = item.split || "Push";
@@ -363,6 +426,7 @@
     const actualSets = Math.max(0, Number(document.getElementById("gym-actual-sets").value) || 0);
     const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
     const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
+    const toFailure = Boolean(document.getElementById("gym-failure").checked);
     const notes = document.getElementById("gym-notes").value.trim();
 
     if (!date || !exercise) {
@@ -383,6 +447,7 @@
       actualSets,
       actualReps,
       actualWeight,
+      toFailure,
       volume: calculateVolume(actualWeight, actualReps, actualSets),
       achieved: isTargetAchieved(targetSets, targetReps, targetWeight, actualSets, actualReps, actualWeight),
       notes
@@ -487,7 +552,10 @@
             </td>
             <td><span class="badge ${getSplitBadgeClass(item.split)}">${StorageService.escapeHtml(item.split)}</span></td>
             <td>
-              <div class="cell-primary">${StorageService.escapeHtml(item.exercise)}</div>
+              <div class="cell-primary">
+                ${StorageService.escapeHtml(item.exercise)}
+                ${item.toFailure ? '<span class="badge badge-failure" style="margin-left:6px;">To Failure</span>' : ""}
+              </div>
               ${item.notes ? `<div class="cell-sub">${StorageService.escapeHtml(item.notes)}</div>` : ""}
             </td>
             <td class="nowrap">
@@ -519,6 +587,236 @@
     });
     tbody.querySelectorAll("[data-delete-gym]").forEach((btn) => {
       btn.addEventListener("click", () => confirmDeleteGym(btn.dataset.deleteGym));
+    });
+  }
+
+  // =========================================================
+  // BAGIAN KARDIO SESI GYM
+  // =========================================================
+  function updateCardioDayDisplay() {
+    const dateInput = document.getElementById("cardio-date");
+    const dayEl = document.getElementById("cardio-day-auto");
+    if (!dateInput || !dayEl) return;
+    dayEl.textContent = StorageService.getIndonesianDay(dateInput.value);
+  }
+
+  function updateCardioPreview() {
+    const modeEl = document.getElementById("cardio-mode");
+    if (!modeEl) return;
+
+    const mode = modeEl.value;
+    const incline = Number(document.getElementById("cardio-incline").value) || 0;
+    const speed = Number(document.getElementById("cardio-speed").value) || 0;
+    const duration = Number(document.getElementById("cardio-duration").value) || 0;
+    const manualRaw = document.getElementById("cardio-calories").value.trim();
+
+    const est = estimateCardioCalories(incline, speed, duration, mode);
+    const hasManual = manualRaw !== "" && Number(manualRaw) >= 0;
+    const displayCal = hasManual ? Math.round(Number(manualRaw)) : est.calories;
+
+    const calEl = document.getElementById("cardio-preview-cal");
+    const metaEl = document.getElementById("cardio-preview-meta");
+    const distEl = document.getElementById("cardio-preview-dist");
+
+    if (calEl) calEl.textContent = `${formatNumber(displayCal)} kkal`;
+    if (metaEl) {
+      metaEl.textContent = hasManual
+        ? `Input manual (estimasi ACSM: ~${formatNumber(est.calories)} kkal)`
+        : `Otomatis ACSM • acuan BB ${formatNumber(est.weightKg)} kg (${est.weightSource})`;
+    }
+    if (distEl) {
+      distEl.textContent = `${est.distanceKm.toFixed(2).replace(".", ",")} km`;
+    }
+  }
+
+  function resetCardioForm() {
+    editingCardioId = null;
+    const form = document.getElementById("cardio-form");
+    if (!form) return;
+    form.reset();
+
+    document.getElementById("cardio-date").value = StorageService.getTodayISO();
+    document.getElementById("cardio-mode").value = "Treadmill (Incline Walk)";
+    document.getElementById("cardio-incline").value = 12;
+    document.getElementById("cardio-speed").value = 4.5;
+    document.getElementById("cardio-duration").value = 20;
+    document.getElementById("cardio-calories").value = "";
+
+    document.getElementById("cardio-form-title").textContent = "Catat Kardio Gym";
+    document.getElementById("cardio-submit-btn").textContent = "Simpan Kardio";
+    document.getElementById("cardio-cancel-edit").style.display = "none";
+
+    updateCardioDayDisplay();
+    updateCardioPreview();
+  }
+
+  function startEditCardio(id) {
+    const item = StorageService.getCardioLogs().find((c) => c.id === id);
+    if (!item) return;
+
+    editingCardioId = id;
+    document.getElementById("cardio-date").value = item.date || StorageService.getTodayISO();
+    document.getElementById("cardio-mode").value = item.mode || "Treadmill (Incline Walk)";
+    document.getElementById("cardio-incline").value = item.inclinePct ?? 0;
+    document.getElementById("cardio-speed").value = item.speedKmh ?? 4.5;
+    document.getElementById("cardio-duration").value = item.durationMin ?? 20;
+    document.getElementById("cardio-calories").value = item.caloriesManual ? item.calories : "";
+    document.getElementById("cardio-notes").value = item.notes || "";
+
+    document.getElementById("cardio-form-title").textContent = "Edit Kardio Gym";
+    document.getElementById("cardio-submit-btn").textContent = "Perbarui Kardio";
+    document.getElementById("cardio-cancel-edit").style.display = "inline-flex";
+
+    updateCardioDayDisplay();
+    updateCardioPreview();
+    document.getElementById("cardio-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handleCardioSubmit(e) {
+    e.preventDefault();
+
+    const date = document.getElementById("cardio-date").value;
+    const mode = document.getElementById("cardio-mode").value;
+    const inclinePct = Math.max(0, Number(document.getElementById("cardio-incline").value) || 0);
+    const speedKmh = Math.max(0, Number(document.getElementById("cardio-speed").value) || 0);
+    const durationMin = Math.max(0, Number(document.getElementById("cardio-duration").value) || 0);
+    const manualRaw = document.getElementById("cardio-calories").value.trim();
+    const notes = document.getElementById("cardio-notes").value.trim();
+
+    if (!date || speedKmh <= 0 || durationMin <= 0) {
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast("Tanggal, kecepatan (> 0), dan durasi (> 0 menit) wajib diisi.", "error");
+      }
+      return;
+    }
+
+    const est = estimateCardioCalories(inclinePct, speedKmh, durationMin, mode);
+    const caloriesManual = manualRaw !== "" && Number(manualRaw) >= 0;
+    const calories = caloriesManual ? Math.round(Number(manualRaw)) : est.calories;
+
+    const payload = {
+      date,
+      day: StorageService.getIndonesianDay(date),
+      mode,
+      inclinePct,
+      speedKmh,
+      durationMin,
+      distanceKm: est.distanceKm,
+      calories,
+      caloriesManual,
+      notes
+    };
+
+    if (editingCardioId) {
+      StorageService.updateCardioLog(editingCardioId, payload);
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast("Catatan kardio gym diperbarui.", "success");
+      }
+    } else {
+      StorageService.addCardioLog(payload);
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast(
+          `Kardio ${durationMin} mnt (${formatNumber(calories)} kkal) tersimpan!`,
+          "success"
+        );
+      }
+    }
+
+    resetCardioForm();
+    renderCardioHistory();
+    notifyChange();
+  }
+
+  function confirmDeleteCardio(id) {
+    const item = StorageService.getCardioLogs().find((c) => c.id === id);
+    if (!item) return;
+
+    const doDelete = () => {
+      StorageService.deleteCardioLog(id);
+      if (editingCardioId === id) resetCardioForm();
+      renderCardioHistory();
+      notifyChange();
+      if (global.AppUI && global.AppUI.showToast) {
+        global.AppUI.showToast("Catatan kardio gym dihapus.", "info");
+      }
+    };
+
+    if (global.AppUI && global.AppUI.openConfirmModal) {
+      global.AppUI.openConfirmModal(
+        "Hapus Catatan Kardio?",
+        `Sesi ${item.mode} ${item.durationMin} menit (${StorageService.formatDateID(item.date)}) akan dihapus.`,
+        doDelete
+      );
+    } else if (confirm("Hapus catatan kardio ini?")) {
+      doDelete();
+    }
+  }
+
+  function renderCardioHistory() {
+    const tbody = document.getElementById("cardio-tbody");
+    const countEl = document.getElementById("cardio-count");
+    if (!tbody) return;
+
+    const logs = [...StorageService.getCardioLogs()].sort((a, b) => {
+      const d = String(b.date || "").localeCompare(String(a.date || ""));
+      return d !== 0 ? d : String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    });
+
+    if (countEl) {
+      const totalCal = logs.reduce((s, c) => s + (Number(c.calories) || 0), 0);
+      const totalMin = logs.reduce((s, c) => s + (Number(c.durationMin) || 0), 0);
+      countEl.textContent = `${logs.length} sesi • ${formatNumber(totalMin)} menit • ${formatNumber(totalCal)} kkal`;
+    }
+
+    if (logs.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="empty-state">
+            Belum ada catatan kardio sesi gym. Catat incline, kecepatan, dan durasi kardio di form atas.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = logs
+      .map((item) => {
+        const dayName = item.day || StorageService.getIndonesianDay(item.date);
+        const dist = Number(item.distanceKm) || Math.round(((Number(item.speedKmh) || 0) * (Number(item.durationMin) || 0) / 60) * 100) / 100;
+        return `
+          <tr>
+            <td class="nowrap">
+              <div class="cell-primary">${StorageService.escapeHtml(StorageService.formatDateID(item.date))}</div>
+              <div class="cell-sub">${StorageService.escapeHtml(dayName)}</div>
+            </td>
+            <td><span class="badge badge-run-easy">${StorageService.escapeHtml(item.mode || "Treadmill")}</span></td>
+            <td class="nowrap"><strong>${formatNumber(item.inclinePct)}%</strong></td>
+            <td class="nowrap">${formatNumber(item.speedKmh)} km/jam</td>
+            <td class="nowrap">
+              <div class="cell-primary">${formatNumber(item.durationMin)} menit</div>
+              <div class="cell-sub">~${dist.toFixed(2).replace(".", ",")} km</div>
+            </td>
+            <td class="nowrap">
+              <div class="cell-primary pace-highlight">${formatNumber(item.calories)} kkal</div>
+              <div class="cell-sub">${item.caloriesManual ? "Manual" : "Est. ACSM"}</div>
+            </td>
+            <td>${item.notes ? StorageService.escapeHtml(item.notes) : '<span class="cell-sub">-</span>'}</td>
+            <td class="nowrap">
+              <div class="action-group">
+                <button type="button" class="btn btn-sm btn-ghost" data-edit-cardio="${item.id}">Edit</button>
+                <button type="button" class="btn btn-sm btn-danger" data-delete-cardio="${item.id}">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tbody.querySelectorAll("[data-edit-cardio]").forEach((btn) => {
+      btn.addEventListener("click", () => startEditCardio(btn.dataset.editCardio));
+    });
+    tbody.querySelectorAll("[data-delete-cardio]").forEach((btn) => {
+      btn.addEventListener("click", () => confirmDeleteCardio(btn.dataset.deleteCardio));
     });
   }
 
@@ -566,9 +864,27 @@
       ].forEach((id) => {
         document.getElementById(id).addEventListener("input", updateGymLivePreview);
       });
+      document.getElementById("gym-failure").addEventListener("change", updateGymLivePreview);
 
       document.getElementById("gym-form").addEventListener("submit", handleGymSubmit);
       document.getElementById("gym-cancel-edit").addEventListener("click", resetGymForm);
+
+      // Event listener Kardio Gym
+      const cardioForm = document.getElementById("cardio-form");
+      if (cardioForm) {
+        document.getElementById("cardio-date").addEventListener("change", updateCardioDayDisplay);
+        ["cardio-mode", "cardio-incline", "cardio-speed", "cardio-duration", "cardio-calories"].forEach(
+          (id) => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.addEventListener("input", updateCardioPreview);
+              el.addEventListener("change", updateCardioPreview);
+            }
+          }
+        );
+        cardioForm.addEventListener("submit", handleCardioSubmit);
+        document.getElementById("cardio-cancel-edit").addEventListener("click", resetCardioForm);
+      }
 
       document.getElementById("gym-filter-date").addEventListener("change", renderGymHistory);
       document.getElementById("gym-filter-split").addEventListener("change", renderGymHistory);
@@ -584,12 +900,15 @@
     renderWeeklySchedule();
     resetGymForm();
     renderGymHistory();
+    resetCardioForm();
+    renderCardioHistory();
   }
 
   function refresh() {
     renderWeeklySchedule();
     renderPresetCards();
     renderGymHistory();
+    renderCardioHistory();
   }
 
   global.GymModule = {
@@ -598,6 +917,7 @@
     getEntryVolume,
     isTargetAchieved,
     isEntryAchieved,
+    estimateCardioCalories,
     getWeeklyGymStats,
     selectPreset,
     init,

@@ -197,6 +197,9 @@
       gymLogs: Array.isArray(src.gymLogs)
         ? src.gymLogs.map((item) => ({ ...item, id: item.id || generateId("gym") }))
         : [],
+      cardioLogs: Array.isArray(src.cardioLogs)
+        ? src.cardioLogs.map((item) => ({ ...item, id: item.id || generateId("cardio") }))
+        : [],
       runLogs: Array.isArray(src.runLogs)
         ? src.runLogs.map((item) => ({ ...item, id: item.id || generateId("run") }))
         : [],
@@ -209,6 +212,7 @@
   function hasAnyRecords(db) {
     return (
       (db.gymLogs && db.gymLogs.length > 0) ||
+      (db.cardioLogs && db.cardioLogs.length > 0) ||
       (db.runLogs && db.runLogs.length > 0) ||
       (db.bodyLogs && db.bodyLogs.length > 0)
     );
@@ -591,6 +595,43 @@
     saveDB(db);
   }
 
+  // --- CRUD: CARDIO (SESI GYM) ---
+  function getCardioLogs() {
+    return loadDB().cardioLogs;
+  }
+
+  function addCardioLog(entry) {
+    const db = loadDB();
+    const record = {
+      ...entry,
+      id: entry.id || generateId("cardio"),
+      createdAt: entry.createdAt || new Date().toISOString()
+    };
+    db.cardioLogs.unshift(record);
+    saveDB(db);
+    return record;
+  }
+
+  function updateCardioLog(id, updatedFields) {
+    const db = loadDB();
+    const idx = db.cardioLogs.findIndex((item) => item.id === id);
+    if (idx === -1) return null;
+    db.cardioLogs[idx] = {
+      ...db.cardioLogs[idx],
+      ...updatedFields,
+      id,
+      updatedAt: new Date().toISOString()
+    };
+    saveDB(db);
+    return db.cardioLogs[idx];
+  }
+
+  function deleteCardioLog(id) {
+    const db = loadDB();
+    db.cardioLogs = db.cardioLogs.filter((item) => item.id !== id);
+    saveDB(db);
+  }
+
   // --- CRUD: RUN ---
   function getRunLogs() {
     return loadDB().runLogs;
@@ -708,6 +749,7 @@
 
     return {
       gymCount: db.gymLogs.length,
+      cardioCount: db.cardioLogs.length,
       runCount: db.runLogs.length,
       bodyCount: db.bodyLogs.length
     };
@@ -724,10 +766,11 @@
           }
           const hasKnown =
             Array.isArray(parsed.gymLogs) ||
+            Array.isArray(parsed.cardioLogs) ||
             Array.isArray(parsed.runLogs) ||
             Array.isArray(parsed.bodyLogs);
           if (!hasKnown) {
-            throw new Error("File JSON tidak berisi data Gym, Lari, maupun Body Metrics.");
+            throw new Error("File JSON tidak berisi data Gym, Kardio, Lari, maupun Body Metrics.");
           }
 
           const normalized = normalizeDB(parsed);
@@ -735,6 +778,7 @@
 
           resolve({
             gymCount: normalized.gymLogs.length,
+            cardioCount: normalized.cardioLogs.length,
             runCount: normalized.runLogs.length,
             bodyCount: normalized.bodyLogs.length
           });
@@ -778,6 +822,10 @@
     addGymLog,
     updateGymLog,
     deleteGymLog,
+    getCardioLogs,
+    addCardioLog,
+    updateCardioLog,
+    deleteCardioLog,
     getRunLogs,
     addRunLog,
     updateRunLog,

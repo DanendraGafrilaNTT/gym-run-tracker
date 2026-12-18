@@ -801,6 +801,40 @@
 .badge-run-long { background: var(--purple-bg); color: #ddd6fe; }
 .badge-run-recovery { background: var(--gym-bg); color: #86efac; }
 
+.badge-failure {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.failure-toggle-box {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.25);
+  color: var(--text) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  cursor: pointer;
+}
+
+.failure-toggle-box input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: #f43f5e;
+  cursor: pointer;
+}
+
+.failure-toggle-box strong {
+  color: #fda4af;
+}
+
 /* =========================================================
    MODAL & TOAST
    ========================================================= */

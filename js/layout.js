@@ -347,7 +347,7 @@
     document.getElementById("btn-export-json").addEventListener("click", () => {
       const counts = StorageService.exportBackupJSON();
       showToast(
-        `data.json diunduh (${counts.gymCount} gym, ${counts.runCount} lari, ${counts.bodyCount} body).`,
+        `data.json diunduh (${counts.gymCount} gym, ${counts.cardioCount} kardio, ${counts.runCount} lari, ${counts.bodyCount} body).`,
         "success"
       );
     });
@@ -360,7 +360,7 @@
         const res = await StorageService.importBackupJSON(file);
         if (typeof onDataRefreshCallback === "function") onDataRefreshCallback();
         showToast(
-          `Data dipulihkan: ${res.gymCount} gym, ${res.runCount} lari, ${res.bodyCount} body.`,
+          `Data dipulihkan: ${res.gymCount} gym, ${res.cardioCount} kardio, ${res.runCount} lari, ${res.bodyCount} body.`,
           "success"
         );
       } catch (err) {

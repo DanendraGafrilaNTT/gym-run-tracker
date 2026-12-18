@@ -108,6 +108,24 @@
             </div>
           </div>
 
+          <div class="form-group">
+            <label for="run-companion">Mode Lari</label>
+            <select id="run-companion" required>
+              <option value="Sendiri">Sendiri (Solo)</option>
+              <option value="Bersama Teman">Bersama Teman</option>
+              <option value="Event">Event / Race</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="run-companion-detail-wrap" style="display:none;">
+            <label for="run-companion-detail" id="run-companion-detail-label">Nama Teman / Event</label>
+            <input
+              type="text"
+              id="run-companion-detail"
+              placeholder="Contoh: Bareng Andi &amp; Raka / Jakarta Run 10K"
+            />
+          </div>
+
           <div class="form-group full">
             <label for="run-notes">Catatan Rute / Perasaan / Cuaca (Opsional)</label>
             <input
@@ -155,6 +173,12 @@
             <option value="Long Run">Long Run</option>
             <option value="Recovery">Recovery</option>
           </select>
+          <select id="run-filter-companion" aria-label="Filter mode lari">
+            <option value="">Semua Mode</option>
+            <option value="Sendiri">Sendiri (Solo)</option>
+            <option value="Bersama Teman">Bersama Teman</option>
+            <option value="Event">Event / Race</option>
+          </select>
           <button type="button" id="run-filter-reset" class="btn btn-ghost btn-sm">Reset</button>
         </div>
 
@@ -163,7 +187,7 @@
             <thead>
               <tr>
                 <th>Tanggal / Hari</th>
-                <th>Jenis Lari</th>
+                <th>Jenis &amp; Mode</th>
                 <th>Jarak</th>
                 <th>Durasi</th>
                 <th>Pace &amp; Kecepatan</th>

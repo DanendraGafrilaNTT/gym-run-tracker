@@ -15,6 +15,34 @@
     Recovery: "badge-run-recovery"
   };
 
+  const COMPANION_BADGES = {
+    Sendiri: "badge-neutral",
+    "Bersama Teman": "badge-success",
+    Event: "badge-warning"
+  };
+
+  function updateCompanionDetailUI() {
+    const sel = document.getElementById("run-companion");
+    const wrap = document.getElementById("run-companion-detail-wrap");
+    const label = document.getElementById("run-companion-detail-label");
+    const input = document.getElementById("run-companion-detail");
+    if (!sel || !wrap) return;
+
+    const mode = sel.value;
+    if (mode === "Sendiri") {
+      wrap.style.display = "none";
+      if (input) input.value = "";
+    } else if (mode === "Bersama Teman") {
+      wrap.style.display = "flex";
+      if (label) label.textContent = "Nama Teman / Komunitas (Opsional)";
+      if (input) input.placeholder = "Contoh: Bareng Andi, Raka / Komunitas Lari";
+    } else {
+      wrap.style.display = "flex";
+      if (label) label.textContent = "Nama Event / Race (Opsional)";
+      if (input) input.placeholder = "Contoh: Jakarta Marathon 10K / Borobudur Run";
+    }
+  }
+
   let editingRunId = null;
   let onDataChangedCallback = null;
   let initialized = false;
@@ -103,12 +131,15 @@
     if (dateInput) dateInput.value = StorageService.getTodayISO();
 
     document.getElementById("run-type").value = "Easy Run";
+    document.getElementById("run-companion").value = "Sendiri";
+    document.getElementById("run-companion-detail").value = "";
     document.getElementById("run-seconds").value = 0;
 
     document.getElementById("run-form-title").textContent = "Catat Sesi Lari";
     document.getElementById("run-submit-btn").textContent = "Simpan Lari";
     document.getElementById("run-cancel-edit").style.display = "none";
 
+    updateCompanionDetailUI();
     updateRunDayDisplay();
     updateRunLivePreview();
   }
@@ -124,6 +155,9 @@
 
     document.getElementById("run-date").value = item.date || StorageService.getTodayISO();
     document.getElementById("run-type").value = item.type || "Easy Run";
+    document.getElementById("run-companion").value = item.companion || "Sendiri";
+    updateCompanionDetailUI();
+    document.getElementById("run-companion-detail").value = item.companionDetail || "";
     document.getElementById("run-distance").value = item.distanceKm ?? "";
     document.getElementById("run-minutes").value = mins;
     document.getElementById("run-seconds").value = secs;
@@ -144,6 +178,11 @@
 
     const date = document.getElementById("run-date").value;
     const type = document.getElementById("run-type").value;
+    const companion = document.getElementById("run-companion").value || "Sendiri";
+    const companionDetail =
+      companion === "Sendiri"
+        ? ""
+        : document.getElementById("run-companion-detail").value.trim();
     const distanceKm = Number(document.getElementById("run-distance").value) || 0;
     const durationMin = Math.max(0, Number(document.getElementById("run-minutes").value) || 0);
     const durationSec = Math.max(0, Number(document.getElementById("run-seconds").value) || 0);
@@ -165,6 +204,8 @@
       date,
       day: StorageService.getIndonesianDay(date),
       type,
+      companion,
+      companionDetail,
       distanceKm: Math.round(distanceKm * 100) / 100,
       durationMin: Math.floor(durationSeconds / 60),
       durationSec: durationSeconds % 60,
@@ -291,12 +332,15 @@
     const dateFilter = document.getElementById("run-filter-date").value;
     const dayFilter = document.getElementById("run-filter-day").value;
     const typeFilter = document.getElementById("run-filter-type").value;
+    const compFilter = document.getElementById("run-filter-companion").value;
 
     const filtered = allLogs.filter((item) => {
       const dayName = item.day || StorageService.getIndonesianDay(item.date);
+      const itemComp = item.companion || "Sendiri";
       if (dateFilter && item.date !== dateFilter) return false;
       if (dayFilter && dayName !== dayFilter) return false;
       if (typeFilter && item.type !== typeFilter) return false;
+      if (compFilter && itemComp !== compFilter) return false;
       return true;
     });
 
@@ -323,6 +367,13 @@
         const speedKmh = calculateSpeedKmh(item.distanceKm, totalSecs);
         const dayName = item.day || StorageService.getIndonesianDay(item.date);
         const badgeCls = RUN_TYPE_BADGES[item.type] || "badge-run-easy";
+        const compMode = item.companion || "Sendiri";
+        const compCls = COMPANION_BADGES[compMode] || "badge-neutral";
+        const compLabel = item.companionDetail
+          ? `${compMode}: ${item.companionDetail}`
+          : compMode === "Sendiri"
+            ? "Solo"
+            : compMode;
 
         return `
           <tr>
@@ -330,7 +381,12 @@
               <div class="cell-primary">${StorageService.escapeHtml(StorageService.formatDateID(item.date))}</div>
               <div class="cell-sub">${StorageService.escapeHtml(dayName)}</div>
             </td>
-            <td><span class="badge ${badgeCls}">${StorageService.escapeHtml(item.type)}</span></td>
+            <td>
+              <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                <span class="badge ${badgeCls}">${StorageService.escapeHtml(item.type)}</span>
+                <span class="badge ${compCls}" style="font-size:10.5px;">${StorageService.escapeHtml(compLabel)}</span>
+              </div>
+            </td>
             <td class="nowrap"><strong>${formatKm(item.distanceKm)} km</strong></td>
             <td class="nowrap">${formatDuration(totalSecs)}</td>
             <td class="nowrap">
@@ -370,6 +426,7 @@
       initialized = true;
 
       document.getElementById("run-date").addEventListener("change", updateRunDayDisplay);
+      document.getElementById("run-companion").addEventListener("change", updateCompanionDetailUI);
       ["run-distance", "run-minutes", "run-seconds"].forEach((id) => {
         document.getElementById(id).addEventListener("input", updateRunLivePreview);
       });
@@ -380,10 +437,12 @@
       document.getElementById("run-filter-date").addEventListener("change", renderRunHistory);
       document.getElementById("run-filter-day").addEventListener("change", renderRunHistory);
       document.getElementById("run-filter-type").addEventListener("change", renderRunHistory);
+      document.getElementById("run-filter-companion").addEventListener("change", renderRunHistory);
       document.getElementById("run-filter-reset").addEventListener("click", () => {
         document.getElementById("run-filter-date").value = "";
         document.getElementById("run-filter-day").value = "";
         document.getElementById("run-filter-type").value = "";
+        document.getElementById("run-filter-companion").value = "";
         renderRunHistory();
       });
     }
