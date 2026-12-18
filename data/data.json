@@ -8,7 +8,7 @@
     "Kamis": "Rest",
     "Jumat": "Legs",
     "Sabtu": "Rest",
-    "Minggu": "Legs"
+    "Minggu": "Rest"
   },
   "goals": {
     "weeklyGymSessions": 4,
