@@ -90,7 +90,22 @@
       "createdAt": "2026-12-18T10:08:31.770Z"
     }
   ],
-  "cardioLogs": [],
+  "cardioLogs": [
+    {
+      "date": "2026-12-18",
+      "day": "Jumat",
+      "mode": "Treadmill (Incline Walk)",
+      "inclinePct": 2,
+      "speedKmh": 4.5,
+      "durationMin": 20,
+      "distanceKm": 1.5,
+      "calories": 118,
+      "caloriesManual": false,
+      "notes": "-",
+      "id": "cardio_1797592872564_brvez",
+      "createdAt": "2026-12-18T11:21:12.564Z"
+    }
+  ],
   "runLogs": [
     {
       "date": "2026-12-16",
