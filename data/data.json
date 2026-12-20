@@ -140,6 +140,16 @@
   ],
   "bodyLogs": [
     {
+      "date": "2026-12-20",
+      "day": "Minggu",
+      "weightKg": 85.5,
+      "bodyFatPct": null,
+      "waistCm": 96,
+      "notes": "Timbang pagi, sudah sarapan dan setelah lari pagi",
+      "id": "body_1797731445394_t4sto",
+      "createdAt": "2026-12-20T01:50:45.394Z"
+    },
+    {
       "date": "2026-12-18",
       "day": "Jumat",
       "weightKg": 86.1,
