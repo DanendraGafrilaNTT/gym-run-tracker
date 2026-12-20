@@ -108,6 +108,22 @@
   ],
   "runLogs": [
     {
+      "date": "2026-12-20",
+      "day": "Minggu",
+      "type": "Easy Run",
+      "companion": "Sendiri",
+      "companionDetail": "",
+      "distanceKm": 7.01,
+      "durationMin": 55,
+      "durationSec": 59,
+      "durationSeconds": 3359,
+      "paceSecPerKm": 479.2,
+      "speedKmh": 7.51,
+      "notes": "",
+      "id": "run_1797731402079_ufkdc",
+      "createdAt": "2026-12-20T01:50:02.079Z"
+    },
+    {
       "date": "2026-12-16",
       "day": "Rabu",
       "type": "Easy Run",
