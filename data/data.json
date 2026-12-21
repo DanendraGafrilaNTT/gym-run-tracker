@@ -219,6 +219,20 @@
   ],
   "cardioLogs": [
     {
+      "date": "2026-12-21",
+      "day": "Senin",
+      "mode": "Treadmill (Incline Walk)",
+      "inclinePct": 0,
+      "speedKmh": 4.5,
+      "durationMin": 15,
+      "distanceKm": 1.13,
+      "calories": 71,
+      "caloriesManual": false,
+      "notes": "-",
+      "id": "cardio_1797852266930_wyxpt",
+      "createdAt": "2026-12-21T11:24:26.930Z"
+    },
+    {
       "date": "2026-12-18",
       "day": "Jumat",
       "mode": "Treadmill (Incline Walk)",
