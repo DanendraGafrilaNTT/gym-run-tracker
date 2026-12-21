@@ -31,9 +31,10 @@
       "toFailure": false,
       "volume": 2100,
       "achieved": true,
-      "notes": "",
+      "notes": "masih terasa berat in set 3",
       "id": "gym_1797847555974_gwtco",
-      "createdAt": "2026-12-21T10:05:55.974Z"
+      "createdAt": "2026-12-21T10:05:55.974Z",
+      "updatedAt": "2026-12-21T10:06:14.993Z"
     },
     {
       "date": "2026-12-18",
