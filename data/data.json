@@ -18,6 +18,24 @@
   },
   "gymLogs": [
     {
+      "date": "2026-12-21",
+      "day": "Senin",
+      "split": "Push",
+      "exercise": "Chest",
+      "targetSets": 4,
+      "targetReps": 12,
+      "targetWeight": 35,
+      "actualSets": 4,
+      "actualReps": 15,
+      "actualWeight": 35,
+      "toFailure": false,
+      "volume": 2100,
+      "achieved": true,
+      "notes": "",
+      "id": "gym_1797847555974_gwtco",
+      "createdAt": "2026-12-21T10:05:55.974Z"
+    },
+    {
       "date": "2026-12-18",
       "day": "Jumat",
       "split": "Legs",
