@@ -58,6 +58,50 @@
         </div>
       </div>
 
+      <!-- Rekap & Tutup Bulan (Ringkas data agar data.json tetap ringan) -->
+      <div class="card" id="monthly-recap-card">
+        <div class="card-header">
+          <h3>Rekap &amp; Tutup Bulan (Summary Bulanan)</h3>
+          <span class="card-meta">Ringkas hasil 1 bulan menjadi referensi bulan depan &amp; jaga data.json tetap ringan</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:14px;">
+          <div class="form-group">
+            <label for="recap-month-select">Pilih Bulan untuk Direkap</label>
+            <select id="recap-month-select"></select>
+          </div>
+          <div class="form-group">
+            <label for="recap-eval-note">Catatan Evaluasi Bulanan (Opsional)</label>
+            <input
+              type="text"
+              id="recap-eval-note"
+              placeholder="Contoh: Konsisten 3x gym/mgg, bulan depan target naik beban &amp; 20 km/mgg"
+            />
+          </div>
+        </div>
+
+        <div id="recap-preview-box" class="recap-preview-box"></div>
+
+        <div class="recap-actions-bar">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="recap-auto-backup" checked />
+            <span>Unduh backup file <code>archive-YYYY-MM.json</code> otomatis sebelum membersihkan log</span>
+          </label>
+          <div class="action-group" style="flex-wrap:wrap;">
+            <button type="button" id="btn-save-recap-only" class="btn btn-ghost">Simpan Rekap Saja</button>
+            <button type="button" id="btn-close-month-archive" class="btn btn-primary">Simpan Rekap &amp; Bersihkan Log Bulan Ini</button>
+          </div>
+        </div>
+
+        <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:16px;">
+          <div class="card-header" style="margin-bottom:12px;">
+            <h3 style="font-size:14.5px;">Arsip Rekap Bulanan Tersimpan</h3>
+            <span class="card-meta" id="recap-archive-count">0 bulan</span>
+          </div>
+          <div id="recap-archive-list" class="recap-archive-list"></div>
+        </div>
+      </div>
+
       <!-- Personal Records (PR) Otomatis -->
       <div class="card">
         <div class="card-header">

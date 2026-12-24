@@ -256,14 +256,51 @@
     });
   }
 
+  function getArchivedSnapshotsForSplit(splitName) {
+    const summaries = StorageService.getMonthlySummaries
+      ? StorageService.getMonthlySummaries()
+      : [];
+    for (const s of summaries) {
+      const snaps = s.gym && Array.isArray(s.gym.exerciseSnapshots) ? s.gym.exerciseSnapshots : [];
+      const matching = snaps.filter((ex) => ex.split === splitName);
+      if (matching.length > 0) {
+        return {
+          monthLabel: s.label || StorageService.formatMonthLabelID(s.month),
+          items: matching.map((ex, idx) => ({
+            ...ex,
+            id: ex.id || `snap_${s.month}_${idx}`
+          }))
+        };
+      }
+    }
+    return null;
+  }
+
   function findLatestLogForExercise(exerciseName) {
     const key = String(exerciseName || "").trim().toLowerCase();
     if (!key) return null;
-    return (
-      getSortedGymLogs().find(
-        (item) => String(item.exercise || "").trim().toLowerCase() === key
-      ) || null
+    const activeMatch = getSortedGymLogs().find(
+      (item) => String(item.exercise || "").trim().toLowerCase() === key
     );
+    if (activeMatch) return activeMatch;
+
+    // Fallback ke arsip rekap bulanan jika bulan sebelumnya sudah dibersihkan
+    const summaries = StorageService.getMonthlySummaries
+      ? StorageService.getMonthlySummaries()
+      : [];
+    for (const s of summaries) {
+      const snaps = s.gym && Array.isArray(s.gym.exerciseSnapshots) ? s.gym.exerciseSnapshots : [];
+      const found = snaps.find(
+        (ex) => String(ex.exercise || "").trim().toLowerCase() === key
+      );
+      if (found) {
+        return {
+          ...found,
+          _fromArchiveLabel: s.label || StorageService.formatMonthLabelID(s.month)
+        };
+      }
+    }
+    return null;
   }
 
   function prefillFormFromLog(item, mode = "hold") {
@@ -378,7 +415,24 @@
       titleEl.textContent = `Panduan Sesi Berikutnya — ${targetSplit} Terakhir`;
     }
 
-    if (splitLogs.length === 0) {
+    let latestSessionItems = [];
+    let sessionMetaLabel = "";
+
+    if (splitLogs.length > 0) {
+      const latestDate = splitLogs[0].date;
+      latestSessionItems = splitLogs
+        .filter((item) => item.date === latestDate)
+        .reverse();
+      sessionMetaLabel = `Sesi terakhir ${StorageService.getIndonesianDay(latestDate)}, ${StorageService.formatDateID(latestDate)}`;
+    } else {
+      const archived = getArchivedSnapshotsForSplit(targetSplit);
+      if (archived) {
+        latestSessionItems = archived.items;
+        sessionMetaLabel = `Referensi Arsip ${archived.monthLabel}`;
+      }
+    }
+
+    if (latestSessionItems.length === 0) {
       if (metaEl) metaEl.textContent = `Belum ada riwayat latihan untuk split ${targetSplit}`;
       gridEl.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1;">
@@ -388,18 +442,13 @@
       return;
     }
 
-    const latestDate = splitLogs[0].date;
-    const latestSessionItems = splitLogs
-      .filter((item) => item.date === latestDate)
-      .reverse();
-
     const upCount = latestSessionItems.filter(
       (it) => getProgressionRecommendation(it).action === "increase"
     ).length;
     const holdCount = latestSessionItems.length - upCount;
 
     if (metaEl) {
-      metaEl.textContent = `Sesi terakhir ${StorageService.getIndonesianDay(latestDate)}, ${StorageService.formatDateID(latestDate)} • ${latestSessionItems.length} gerakan (${upCount} siap naik, ${holdCount} hold)`;
+      metaEl.textContent = `${sessionMetaLabel} • ${latestSessionItems.length} gerakan (${upCount} siap naik, ${holdCount} hold)`;
     }
 
     gridEl.innerHTML = latestSessionItems
@@ -648,6 +697,17 @@
           combined.push(name);
         }
       });
+
+    const archivedChips = getArchivedSnapshotsForSplit(activePreset);
+    if (archivedChips) {
+      archivedChips.items.forEach((ex) => {
+        const name = String(ex.exercise || "").trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          combined.push(name);
+        }
+      });
+    }
 
     preset.exercises.forEach((name) => {
       if (!seen.has(name.toLowerCase())) {
@@ -1428,6 +1488,7 @@
     getEffectiveWeight,
     getEntryEffectiveWeight,
     formatWeightDetail,
+    getProgressionRecommendation,
     calculateVolume,
     getEntryVolume,
     isTargetAchieved,

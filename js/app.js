@@ -60,6 +60,53 @@
       </div>
     `;
 
+    // Referensi Rekap Bulan Terakhir
+    const recapCard = document.getElementById("ov-last-recap-card");
+    const recapTitle = document.getElementById("ov-last-recap-title");
+    const recapBody = document.getElementById("ov-last-recap-body");
+    const summaries = StorageService.getMonthlySummaries ? StorageService.getMonthlySummaries() : [];
+
+    if (recapCard && recapBody) {
+      if (summaries.length === 0) {
+        recapCard.classList.add("hidden");
+      } else {
+        const last = summaries[0];
+        recapCard.classList.remove("hidden");
+        if (recapTitle) {
+          recapTitle.textContent = `Referensi Rekap — ${last.label || StorageService.formatMonthLabelID(last.month)}`;
+        }
+        const weightStr =
+          last.body && last.body.endWeightKg !== null
+            ? `${Number(last.body.endWeightKg).toLocaleString("id-ID")} kg`
+            : "-";
+        recapBody.innerHTML = `
+          <div class="recap-kpi-strip">
+            <div class="recap-kpi-item">
+              <div class="recap-kpi-label">Gym</div>
+              <div class="recap-kpi-val">${last.gym ? last.gym.sessions : 0} sesi</div>
+              <div class="recap-kpi-sub">Vol ${(last.gym ? last.gym.totalVolume : 0).toLocaleString("id-ID")} kg</div>
+            </div>
+            <div class="recap-kpi-item">
+              <div class="recap-kpi-label">Kardio Gym</div>
+              <div class="recap-kpi-val">${last.cardio ? last.cardio.totalMinutes : 0} mnt</div>
+              <div class="recap-kpi-sub">${(last.cardio ? last.cardio.totalCalories : 0).toLocaleString("id-ID")} kkal</div>
+            </div>
+            <div class="recap-kpi-item">
+              <div class="recap-kpi-label">Lari</div>
+              <div class="recap-kpi-val">${RunModule.formatKm(last.run ? last.run.totalKm : 0)} km</div>
+              <div class="recap-kpi-sub">Avg ${RunModule.formatPace(last.run ? last.run.avgPaceSec : null)}</div>
+            </div>
+            <div class="recap-kpi-item">
+              <div class="recap-kpi-label">Body Akhir Bulan</div>
+              <div class="recap-kpi-val">${weightStr}</div>
+              <div class="recap-kpi-sub">${last.gym && last.gym.exerciseSnapshots ? last.gym.exerciseSnapshots.length : 0} ref. gerakan</div>
+            </div>
+          </div>
+          ${last.evaluationNote ? `<div class="recap-eval-quote">"${StorageService.escapeHtml(last.evaluationNote)}"</div>` : ""}
+        `;
+      }
+    }
+
     // Aktivitas Terbaru (Gabungan Gym, Kardio Gym, Lari & Body)
     const gymItems = StorageService.getGymLogs().map((item) => {
       const achieved = GymModule.isEntryAchieved(item);

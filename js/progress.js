@@ -23,6 +23,392 @@
     });
   }
 
+  // =========================================================
+  // REKAP & ARSIP BULANAN (MONTHLY SUMMARY)
+  // =========================================================
+  function getAvailableRawMonths() {
+    const db = StorageService.loadDB();
+    const months = new Set();
+    [...db.gymLogs, ...db.cardioLogs, ...db.runLogs, ...db.bodyLogs].forEach((item) => {
+      const d = String(item.date || "");
+      if (/^\d{4}-\d{2}/.test(d)) months.add(d.slice(0, 7));
+    });
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }
+
+  function buildMonthlySummary(monthKey, evaluationNote = "") {
+    const db = StorageService.loadDB();
+    const prefix = `${monthKey}-`;
+
+    const gymLogs = db.gymLogs
+      .filter((i) => String(i.date || "").startsWith(prefix))
+      .sort((a, b) => {
+        const d = String(b.date || "").localeCompare(String(a.date || ""));
+        return d !== 0 ? d : String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+      });
+
+    const cardioLogs = db.cardioLogs.filter((i) => String(i.date || "").startsWith(prefix));
+    const runLogs = db.runLogs.filter((i) => String(i.date || "").startsWith(prefix));
+    const bodyLogs = db.bodyLogs
+      .filter((i) => String(i.date || "").startsWith(prefix))
+      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+    // Gym stats & latest snapshot per exercise
+    const gymDates = new Set(gymLogs.map((i) => i.date).filter(Boolean));
+    const gymTotalVolume = gymLogs.reduce((s, i) => s + GymModule.getEntryVolume(i), 0);
+    const gymAchieved = gymLogs.filter((i) => GymModule.isEntryAchieved(i)).length;
+    const splitCounts = { Push: 0, Pull: 0, Legs: 0 };
+    const splitDates = { Push: new Set(), Pull: new Set(), Legs: new Set() };
+    const snapMap = {};
+
+    gymLogs.forEach((item) => {
+      const sp = item.split || "Push";
+      if (splitDates[sp] && item.date) splitDates[sp].add(item.date);
+
+      const exName = String(item.exercise || "").trim();
+      if (!exName) return;
+      const key = exName.toLowerCase();
+      const effW = GymModule.getEntryEffectiveWeight(item, false);
+      const reps = Number(item.actualReps) || 0;
+      const est1 = estimate1RM(effW, reps);
+
+      if (!snapMap[key]) {
+        const rec = GymModule.getProgressionRecommendation
+          ? GymModule.getProgressionRecommendation(item)
+          : { action: GymModule.isEntryAchieved(item) ? "increase" : "hold", label: GymModule.isEntryAchieved(item) ? "↑ Naik Beban" : "＝ Hold Beban" };
+
+        snapMap[key] = {
+          exercise: exName,
+          split: sp,
+          equipment: item.equipment || "Machine",
+          weightMode: item.weightMode || "single",
+          date: item.date,
+          targetSets: item.targetSets !== undefined ? Number(item.targetSets) : 1,
+          targetReps: Number(item.targetReps) || 0,
+          targetWeight: Number(item.targetWeight) || 0,
+          actualSets: item.actualSets !== undefined ? Number(item.actualSets) : 1,
+          actualReps: reps,
+          actualWeight: Number(item.actualWeight) || 0,
+          effectiveWeight: effW,
+          bestWeight: effW,
+          bestWeightLabel: GymModule.formatWeightDetail(item.actualWeight, item.weightMode || "single"),
+          bestSets: item.actualSets !== undefined ? Number(item.actualSets) : 1,
+          bestReps: reps,
+          best1RM: Math.round(est1 * 10) / 10,
+          toFailure: Boolean(item.toFailure),
+          nextAction: item.nextAction || "auto",
+          recAction: rec.action,
+          recLabel: rec.label,
+          notes: item.notes || ""
+        };
+      } else {
+        if (effW > snapMap[key].bestWeight) {
+          snapMap[key].bestWeight = effW;
+          snapMap[key].bestWeightLabel = GymModule.formatWeightDetail(item.actualWeight, item.weightMode || "single");
+          snapMap[key].bestSets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+          snapMap[key].bestReps = reps;
+        }
+        if (est1 > snapMap[key].best1RM) {
+          snapMap[key].best1RM = Math.round(est1 * 10) / 10;
+        }
+      }
+    });
+
+    splitCounts.Push = splitDates.Push.size;
+    splitCounts.Pull = splitDates.Pull.size;
+    splitCounts.Legs = splitDates.Legs.size;
+
+    // Cardio stats
+    const cardioMinutes = cardioLogs.reduce((s, c) => s + (Number(c.durationMin) || 0), 0);
+    const cardioCalories = cardioLogs.reduce((s, c) => s + (Number(c.calories) || 0), 0);
+    const cardioDist = Math.round(
+      cardioLogs.reduce((s, c) => s + (Number(c.distanceKm) || 0), 0) * 100
+    ) / 100;
+
+    // Run stats
+    const runStats = RunModule.computeRunStats(runLogs);
+    const runWithMetrics = runLogs.map((r) => {
+      const secs = r.durationSeconds || (Number(r.durationMin) || 0) * 60 + (Number(r.durationSec) || 0);
+      const dist = Number(r.distanceKm) || 0;
+      const pace = dist > 0 && secs > 0 ? secs / dist : null;
+      return { dist, secs, pace };
+    });
+    const longestKm = runWithMetrics.length ? Math.max(...runWithMetrics.map((r) => r.dist)) : 0;
+    const best5k = runWithMetrics
+      .filter((r) => r.dist >= 4.8 && r.pace !== null)
+      .sort((a, b) => a.pace - b.pace)[0];
+    const best10k = runWithMetrics
+      .filter((r) => r.dist >= 9.8 && r.pace !== null)
+      .sort((a, b) => a.pace - b.pace)[0];
+
+    // Body stats
+    const startW = bodyLogs.length ? Number(bodyLogs[0].weightKg) || null : null;
+    const endW = bodyLogs.length ? Number(bodyLogs[bodyLogs.length - 1].weightKg) || null : null;
+    const latestBody = bodyLogs.length ? bodyLogs[bodyLogs.length - 1] : null;
+
+    return {
+      month: monthKey,
+      label: StorageService.formatMonthLabelID(monthKey),
+      evaluationNote: String(evaluationNote || "").trim(),
+      rawCounts: {
+        gym: gymLogs.length,
+        cardio: cardioLogs.length,
+        run: runLogs.length,
+        body: bodyLogs.length
+      },
+      gym: {
+        sessions: gymDates.size,
+        exercises: gymLogs.length,
+        totalVolume: Math.round(gymTotalVolume * 100) / 100,
+        achievedRate: gymLogs.length ? Math.round((gymAchieved / gymLogs.length) * 100) : 0,
+        splitCounts,
+        exerciseSnapshots: Object.values(snapMap)
+      },
+      cardio: {
+        sessions: cardioLogs.length,
+        totalMinutes: cardioMinutes,
+        totalCalories: cardioCalories,
+        totalDistanceKm: cardioDist
+      },
+      run: {
+        sessions: runStats.sessionCount,
+        totalKm: Math.round(runStats.totalDist * 100) / 100,
+        totalSeconds: runStats.totalSecs,
+        avgPaceSec: runStats.avgPace ? Math.round(runStats.avgPace * 10) / 10 : null,
+        bestPaceSec: runStats.bestPace ? Math.round(runStats.bestPace * 10) / 10 : null,
+        longestKm: Math.round(longestKm * 100) / 100,
+        best5kPaceSec: best5k ? Math.round(best5k.pace * 10) / 10 : null,
+        best10kPaceSec: best10k ? Math.round(best10k.pace * 10) / 10 : null
+      },
+      body: {
+        count: bodyLogs.length,
+        startWeightKg: startW,
+        endWeightKg: endW,
+        weightDeltaKg: startW !== null && endW !== null ? Math.round((endW - startW) * 10) / 10 : null,
+        latestBodyFatPct: latestBody && latestBody.bodyFatPct ? Number(latestBody.bodyFatPct) : null,
+        latestWaistCm: latestBody && latestBody.waistCm ? Number(latestBody.waistCm) : null
+      }
+    };
+  }
+
+  function renderMonthlyRecapSection() {
+    const select = document.getElementById("recap-month-select");
+    const previewBox = document.getElementById("recap-preview-box");
+    const btnOnly = document.getElementById("btn-save-recap-only");
+    const btnArchive = document.getElementById("btn-close-month-archive");
+    if (!select || !previewBox) return;
+
+    const months = getAvailableRawMonths();
+    const prevSelected = select.value;
+
+    if (months.length === 0) {
+      select.innerHTML = `<option value="">Tidak ada log mentah yang perlu direkap</option>`;
+      select.disabled = true;
+      if (btnOnly) btnOnly.disabled = true;
+      if (btnArchive) btnArchive.disabled = true;
+      previewBox.innerHTML = `<div class="cell-sub">Semua log bulanan sudah diringkas atau belum ada catatan baru bulan ini.</div>`;
+    } else {
+      select.disabled = false;
+      if (btnOnly) btnOnly.disabled = false;
+      if (btnArchive) btnArchive.disabled = false;
+
+      select.innerHTML = months
+        .map((m) => `<option value="${m}">${StorageService.formatMonthLabelID(m)} (${m})</option>`)
+        .join("");
+
+      if (months.includes(prevSelected)) {
+        select.value = prevSelected;
+      }
+
+      const selectedMonth = select.value;
+      const summary = buildMonthlySummary(selectedMonth);
+      const existing = StorageService.getMonthlySummaries().find((s) => s.month === selectedMonth);
+      const noteInput = document.getElementById("recap-eval-note");
+      if (noteInput && !noteInput.value && existing && existing.evaluationNote) {
+        noteInput.value = existing.evaluationNote;
+      }
+
+      const totalRaw =
+        summary.rawCounts.gym +
+        summary.rawCounts.cardio +
+        summary.rawCounts.run +
+        summary.rawCounts.body;
+
+      previewBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:13.5px;">Preview Rekap ${StorageService.escapeHtml(summary.label)}</strong>
+          <span class="badge badge-neutral">${totalRaw} catatan mentah → 1 ringkasan padat (${summary.gym.exerciseSnapshots.length} referensi gerakan)</span>
+        </div>
+        <div class="recap-kpi-strip">
+          <div class="recap-kpi-item">
+            <div class="recap-kpi-label">Gym</div>
+            <div class="recap-kpi-val">${summary.gym.sessions} sesi</div>
+            <div class="recap-kpi-sub">Vol ${formatDec(summary.gym.totalVolume, 0)} kg • P:${summary.gym.splitCounts.Push} Pu:${summary.gym.splitCounts.Pull} L:${summary.gym.splitCounts.Legs}</div>
+          </div>
+          <div class="recap-kpi-item">
+            <div class="recap-kpi-label">Kardio Gym</div>
+            <div class="recap-kpi-val">${summary.cardio.totalMinutes} mnt</div>
+            <div class="recap-kpi-sub">${summary.cardio.sessions} sesi • ${formatDec(summary.cardio.totalCalories, 0)} kkal</div>
+          </div>
+          <div class="recap-kpi-item">
+            <div class="recap-kpi-label">Lari</div>
+            <div class="recap-kpi-val">${formatDec(summary.run.totalKm, 2)} km</div>
+            <div class="recap-kpi-sub">${summary.run.sessions} sesi • Avg ${RunModule.formatPace(summary.run.avgPaceSec)}</div>
+          </div>
+          <div class="recap-kpi-item">
+            <div class="recap-kpi-label">Berat Badan</div>
+            <div class="recap-kpi-val">${summary.body.endWeightKg !== null ? formatDec(summary.body.endWeightKg) + " kg" : "-"}</div>
+            <div class="recap-kpi-sub">${summary.body.weightDeltaKg !== null ? `Perubahan: ${summary.body.weightDeltaKg > 0 ? "+" : ""}${formatDec(summary.body.weightDeltaKg)} kg` : "Belum ada body log"}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    renderMonthlyArchiveList();
+  }
+
+  function renderMonthlyArchiveList() {
+    const listEl = document.getElementById("recap-archive-list");
+    const countEl = document.getElementById("recap-archive-count");
+    if (!listEl) return;
+
+    const summaries = StorageService.getMonthlySummaries();
+    if (countEl) countEl.textContent = `${summaries.length} bulan`;
+
+    if (summaries.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">Belum ada arsip rekap bulanan. Di akhir bulan, klik <strong>Simpan Rekap &amp; Bersihkan Log Bulan Ini</strong> agar data tetap ringan &amp; referensi bulan depan tersimpan.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = summaries
+      .map((s) => {
+        const snaps = (s.gym && Array.isArray(s.gym.exerciseSnapshots)) ? s.gym.exerciseSnapshots : [];
+        const weightStr =
+          s.body && s.body.endWeightKg !== null
+            ? `${formatDec(s.body.endWeightKg)} kg${s.body.weightDeltaKg !== null ? ` (${s.body.weightDeltaKg > 0 ? "+" : ""}${formatDec(s.body.weightDeltaKg)} kg)` : ""}`
+            : "-";
+
+        return `
+          <div class="recap-card">
+            <div class="recap-card-head">
+              <div>
+                <div class="recap-card-title">${StorageService.escapeHtml(s.label || StorageService.formatMonthLabelID(s.month))}</div>
+                <div class="cell-sub">Direkap ${s.savedAt ? StorageService.formatDateID(s.savedAt.slice(0, 10)) : "-"} • ${snaps.length} gerakan tersimpan sebagai referensi bulan berikutnya</div>
+              </div>
+              <button type="button" class="btn btn-danger btn-sm" data-delete-recap="${StorageService.escapeHtml(s.month)}">Hapus Rekap</button>
+            </div>
+
+            <div class="recap-kpi-strip">
+              <div class="recap-kpi-item">
+                <div class="recap-kpi-label">Gym</div>
+                <div class="recap-kpi-val">${s.gym ? s.gym.sessions : 0} sesi (${s.gym ? s.gym.exercises : 0} latihan)</div>
+                <div class="recap-kpi-sub">Vol ${formatDec(s.gym ? s.gym.totalVolume : 0, 0)} kg • Tercapai ${s.gym ? s.gym.achievedRate : 0}%</div>
+              </div>
+              <div class="recap-kpi-item">
+                <div class="recap-kpi-label">Kardio Gym</div>
+                <div class="recap-kpi-val">${s.cardio ? s.cardio.totalMinutes : 0} menit</div>
+                <div class="recap-kpi-sub">${formatDec(s.cardio ? s.cardio.totalCalories : 0, 0)} kkal • ${s.cardio ? s.cardio.sessions : 0} sesi</div>
+              </div>
+              <div class="recap-kpi-item">
+                <div class="recap-kpi-label">Lari</div>
+                <div class="recap-kpi-val">${formatDec(s.run ? s.run.totalKm : 0, 2)} km</div>
+                <div class="recap-kpi-sub">${s.run ? s.run.sessions : 0} sesi • Terbaik ${RunModule.formatPace(s.run ? s.run.bestPaceSec : null)}</div>
+              </div>
+              <div class="recap-kpi-item">
+                <div class="recap-kpi-label">Body Akhir Bulan</div>
+                <div class="recap-kpi-val">${weightStr}</div>
+                <div class="recap-kpi-sub">${s.body && s.body.latestBodyFatPct ? `BF ${formatDec(s.body.latestBodyFatPct)}%` : "Body check"}</div>
+              </div>
+            </div>
+
+            ${s.evaluationNote ? `<div class="recap-eval-quote">"${StorageService.escapeHtml(s.evaluationNote)}"</div>` : ""}
+
+            ${
+              snaps.length > 0
+                ? `
+              <details class="recap-details">
+                <summary>Lihat Referensi Beban Terakhir per Gerakan (${snaps.length} gerakan)</summary>
+                <div class="recap-snapshot-list">
+                  ${snaps
+                    .map(
+                      (ex) => `
+                    <div class="recap-snapshot-item">
+                      <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
+                        <strong>${StorageService.escapeHtml(ex.exercise)}</strong>
+                        <span class="badge ${ex.recAction === "increase" ? "badge-success" : ex.recAction === "deload" ? "badge-deload" : "badge-warning"}" style="font-size:10px;">${StorageService.escapeHtml(ex.recLabel || "Hold")}</span>
+                      </div>
+                      <div class="cell-sub" style="margin-top:3px;">${StorageService.escapeHtml(ex.split)} • ${ex.actualSets}×${ex.actualReps} @ ${StorageService.escapeHtml(GymModule.formatWeightDetail(ex.actualWeight, ex.weightMode || "single"))}</div>
+                      ${ex.notes ? `<div class="cell-sub">"${StorageService.escapeHtml(ex.notes)}"</div>` : ""}
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </details>
+            `
+                : ""
+            }
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-delete-recap]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const monthKey = btn.dataset.deleteRecap;
+        AppUI.openConfirmModal(
+          "Hapus Arsip Rekap Bulanan?",
+          `Rekap bulan ${StorageService.formatMonthLabelID(monthKey)} akan dihapus dari daftar arsip.`,
+          () => {
+            StorageService.deleteMonthlySummary(monthKey);
+            refreshAll();
+            AppUI.showToast("Arsip rekap bulanan dihapus.", "info");
+          }
+        );
+      });
+    });
+  }
+
+  function handleSaveRecap(clearLogs) {
+    const select = document.getElementById("recap-month-select");
+    const monthKey = select ? select.value : "";
+    if (!monthKey) return;
+
+    const evalNote = document.getElementById("recap-eval-note").value.trim();
+    const autoBackup = document.getElementById("recap-auto-backup").checked;
+    const summary = buildMonthlySummary(monthKey, evalNote);
+
+    const executeSave = () => {
+      if (clearLogs && autoBackup) {
+        StorageService.downloadMonthArchiveJSON(monthKey);
+      }
+      StorageService.saveMonthlySummary(summary, { clearMonthLogs: clearLogs });
+      document.getElementById("recap-eval-note").value = "";
+      refreshAll();
+      AppUI.showToast(
+        clearLogs
+          ? `Rekap ${summary.label} tersimpan & log mentah bulan tersebut dibersihkan! PR & referensi beban tetap aman.`
+          : `Rekap ${summary.label} berhasil disimpan.`,
+        "success"
+      );
+    };
+
+    if (clearLogs) {
+      const totalRaw =
+        summary.rawCounts.gym +
+        summary.rawCounts.cardio +
+        summary.rawCounts.run +
+        summary.rawCounts.body;
+      AppUI.openConfirmModal(
+        `Tutup & Bersihkan Log ${summary.label}?`,
+        `${totalRaw} catatan mentah bulan ${summary.label} akan diringkas menjadi 1 Rekap Bulanan (PR & referensi beban terakhir semua gerakan tetap disimpan untuk bulan depan). ${autoBackup ? "File backup JSON akan otomatis diunduh lebih dulu." : ""}`,
+        executeSave
+      );
+    } else {
+      executeSave();
+    }
+  }
+
   function renderGoals() {
     const goals = StorageService.getGoals();
     const gymStats = GymModule.getWeeklyGymStats();
@@ -106,55 +492,87 @@
     if (!container) return;
 
     const runs = StorageService.getRunLogs();
-    if (runs.length === 0) {
+    const summaries = StorageService.getMonthlySummaries();
+
+    let longestVal = 0;
+    let longestSub = "-";
+    let fastestPaceVal = null;
+    let fastestPaceSub = "-";
+    let best5kVal = null;
+    let best5kSub = "Catat lari minimal 5 km";
+    let best10kVal = null;
+    let best10kSub = "Catat lari minimal 10 km";
+
+    runs.forEach((r) => {
+      const secs = r.durationSeconds || (Number(r.durationMin) || 0) * 60 + (Number(r.durationSec) || 0);
+      const dist = Number(r.distanceKm) || 0;
+      const pace = dist > 0 && secs > 0 ? secs / dist : null;
+
+      if (dist > longestVal) {
+        longestVal = dist;
+        longestSub = `${StorageService.formatDateID(r.date)} • ${RunModule.formatDuration(secs)}`;
+      }
+      if (pace !== null && (fastestPaceVal === null || pace < fastestPaceVal)) {
+        fastestPaceVal = pace;
+        fastestPaceSub = `${formatDec(dist, 2)} km pada ${StorageService.formatDateID(r.date)}`;
+      }
+      if (dist >= 4.8 && pace !== null && (best5kVal === null || pace < best5kVal)) {
+        best5kVal = pace;
+        best5kSub = `Est. 5K ${RunModule.formatDuration(pace * 5)} • ${StorageService.formatDateID(r.date)}`;
+      }
+      if (dist >= 9.8 && pace !== null && (best10kVal === null || pace < best10kVal)) {
+        best10kVal = pace;
+        best10kSub = `Est. 10K ${RunModule.formatDuration(pace * 10)} • ${StorageService.formatDateID(r.date)}`;
+      }
+    });
+
+    // Gabungkan dengan Arsip Rekap Bulanan agar PR All-Time tidak pernah hilang
+    summaries.forEach((s) => {
+      if (!s.run) return;
+      const lbl = s.label || StorageService.formatMonthLabelID(s.month);
+      if (Number(s.run.longestKm) > longestVal) {
+        longestVal = Number(s.run.longestKm);
+        longestSub = `Arsip ${lbl}`;
+      }
+      if (s.run.bestPaceSec && (fastestPaceVal === null || s.run.bestPaceSec < fastestPaceVal)) {
+        fastestPaceVal = Number(s.run.bestPaceSec);
+        fastestPaceSub = `Arsip ${lbl}`;
+      }
+      if (s.run.best5kPaceSec && (best5kVal === null || s.run.best5kPaceSec < best5kVal)) {
+        best5kVal = Number(s.run.best5kPaceSec);
+        best5kSub = `Est. 5K ${RunModule.formatDuration(best5kVal * 5)} • Arsip ${lbl}`;
+      }
+      if (s.run.best10kPaceSec && (best10kVal === null || s.run.best10kPaceSec < best10kVal)) {
+        best10kVal = Number(s.run.best10kPaceSec);
+        best10kSub = `Est. 10K ${RunModule.formatDuration(best10kVal * 10)} • Arsip ${lbl}`;
+      }
+    });
+
+    if (longestVal <= 0 && fastestPaceVal === null) {
       container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Belum ada catatan lari untuk dihitung PR-nya.</div>`;
       return;
     }
 
-    const withMetrics = runs.map((r) => {
-      const secs = r.durationSeconds || (Number(r.durationMin) || 0) * 60 + (Number(r.durationSec) || 0);
-      const dist = Number(r.distanceKm) || 0;
-      const pace = dist > 0 && secs > 0 ? secs / dist : null;
-      return { ...r, secs, dist, pace };
-    });
-
-    const longest = [...withMetrics].sort((a, b) => b.dist - a.dist)[0];
-    const fastestPace = [...withMetrics]
-      .filter((r) => r.pace !== null)
-      .sort((a, b) => a.pace - b.pace)[0];
-    const best5k = [...withMetrics]
-      .filter((r) => r.dist >= 4.8 && r.pace !== null)
-      .sort((a, b) => a.pace - b.pace)[0];
-    const best10k = [...withMetrics]
-      .filter((r) => r.dist >= 9.8 && r.pace !== null)
-      .sort((a, b) => a.pace - b.pace)[0];
-
     const cards = [
       {
         name: "Lari Terjauh (Longest Run)",
-        val: `${formatDec(longest.dist, 2)} km`,
-        sub: `${StorageService.formatDateID(longest.date)} • ${RunModule.formatDuration(longest.secs)}`
+        val: `${formatDec(longestVal, 2)} km`,
+        sub: longestSub
       },
       {
         name: "Pace Tercepat (Fastest Pace)",
-        val: fastestPace ? RunModule.formatPace(fastestPace.pace) : "--:-- /km",
-        sub: fastestPace
-          ? `${formatDec(fastestPace.dist, 2)} km pada ${StorageService.formatDateID(fastestPace.date)}`
-          : "-"
+        val: fastestPaceVal ? RunModule.formatPace(fastestPaceVal) : "--:-- /km",
+        sub: fastestPaceSub
       },
       {
         name: "Terbaik 5K+ (≥ 4,8 km)",
-        val: best5k ? RunModule.formatPace(best5k.pace) : "Belum ada",
-        sub: best5k
-          ? `Est. 5K ${RunModule.formatDuration(best5k.pace * 5)} • ${StorageService.formatDateID(best5k.date)}`
-          : "Catat lari minimal 5 km"
+        val: best5kVal ? RunModule.formatPace(best5kVal) : "Belum ada",
+        sub: best5kSub
       },
       {
         name: "Terbaik 10K+ (≥ 9,8 km)",
-        val: best10k ? RunModule.formatPace(best10k.pace) : "Belum ada",
-        sub: best10k
-          ? `Est. 10K ${RunModule.formatDuration(best10k.pace * 10)} • ${StorageService.formatDateID(best10k.date)}`
-          : "Catat lari minimal 10 km"
+        val: best10kVal ? RunModule.formatPace(best10kVal) : "Belum ada",
+        sub: best10kSub
       }
     ];
 
@@ -176,12 +594,9 @@
     if (!container) return;
 
     const logs = StorageService.getGymLogs();
-    if (logs.length === 0) {
-      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Belum ada catatan gym. Catat latihan di halaman Gym untuk melihat PR otomatis per gerakan.</div>`;
-      return;
-    }
-
+    const summaries = StorageService.getMonthlySummaries();
     const prMap = {};
+
     logs.forEach((item) => {
       const key = String(item.exercise || "").trim();
       if (!key) return;
@@ -200,7 +615,7 @@
           maxWeightLabel: weightText,
           maxWeightSets: sets,
           maxWeightReps: reps,
-          maxWeightDate: item.date,
+          maxWeightDate: StorageService.formatDateID(item.date),
           best1RM: est1RM
         };
       } else {
@@ -209,7 +624,7 @@
           prMap[normKey].maxWeightLabel = weightText;
           prMap[normKey].maxWeightSets = sets;
           prMap[normKey].maxWeightReps = reps;
-          prMap[normKey].maxWeightDate = item.date;
+          prMap[normKey].maxWeightDate = StorageService.formatDateID(item.date);
         }
         if (est1RM > prMap[normKey].best1RM) {
           prMap[normKey].best1RM = est1RM;
@@ -217,9 +632,52 @@
       }
     });
 
+    // Gabungkan PR dari Arsip Rekap Bulanan agar PR All-Time tetap terjaga
+    summaries.forEach((s) => {
+      const snaps = s.gym && Array.isArray(s.gym.exerciseSnapshots) ? s.gym.exerciseSnapshots : [];
+      const lbl = `Arsip ${s.label || StorageService.formatMonthLabelID(s.month)}`;
+      snaps.forEach((ex) => {
+        const name = String(ex.exercise || "").trim();
+        if (!name) return;
+        const normKey = name.toLowerCase();
+        const w = Number(ex.bestWeight || ex.effectiveWeight) || 0;
+        const est1 = Number(ex.best1RM) || estimate1RM(w, ex.bestReps || ex.actualReps || 1);
+        const wLbl = ex.bestWeightLabel || GymModule.formatWeightDetail(ex.actualWeight, ex.weightMode || "single");
+
+        if (!prMap[normKey]) {
+          prMap[normKey] = {
+            name,
+            split: ex.split || "Push",
+            maxWeight: w,
+            maxWeightLabel: wLbl,
+            maxWeightSets: ex.bestSets || ex.actualSets || 1,
+            maxWeightReps: ex.bestReps || ex.actualReps || 0,
+            maxWeightDate: lbl,
+            best1RM: est1
+          };
+        } else {
+          if (w > prMap[normKey].maxWeight) {
+            prMap[normKey].maxWeight = w;
+            prMap[normKey].maxWeightLabel = wLbl;
+            prMap[normKey].maxWeightSets = ex.bestSets || ex.actualSets || 1;
+            prMap[normKey].maxWeightReps = ex.bestReps || ex.actualReps || 0;
+            prMap[normKey].maxWeightDate = lbl;
+          }
+          if (est1 > prMap[normKey].best1RM) {
+            prMap[normKey].best1RM = est1;
+          }
+        }
+      });
+    });
+
     const list = Object.values(prMap)
       .sort((a, b) => b.maxWeight - a.maxWeight)
       .slice(0, 8);
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Belum ada catatan gym. Catat latihan di halaman Gym untuk melihat PR otomatis per gerakan.</div>`;
+      return;
+    }
 
     container.innerHTML = list
       .map(
@@ -227,7 +685,7 @@
       <div class="pr-card">
         <div class="pr-name">${StorageService.escapeHtml(pr.name)}</div>
         <div class="pr-main-val">${StorageService.escapeHtml(pr.maxWeightLabel)} (${pr.maxWeightSets}×${pr.maxWeightReps})</div>
-        <div class="pr-sub">Est. 1RM: <strong>${formatDec(pr.best1RM)} kg</strong> • ${StorageService.formatDateID(pr.maxWeightDate)}</div>
+        <div class="pr-sub">Est. 1RM: <strong>${formatDec(pr.best1RM)} kg</strong> • ${StorageService.escapeHtml(pr.maxWeightDate)}</div>
       </div>
     `
       )
@@ -354,6 +812,7 @@
 
   function refreshAll() {
     renderGoals();
+    renderMonthlyRecapSection();
     renderRunPRs();
     renderGymPRs();
     renderBodyHistory();
@@ -373,6 +832,18 @@
 
     document.getElementById("body-date").addEventListener("change", updateBodyDayDisplay);
     document.getElementById("body-cancel-edit").addEventListener("click", resetBodyForm);
+
+    const recapSelect = document.getElementById("recap-month-select");
+    if (recapSelect) {
+      recapSelect.addEventListener("change", () => {
+        document.getElementById("recap-eval-note").value = "";
+        renderMonthlyRecapSection();
+      });
+    }
+    const btnRecapOnly = document.getElementById("btn-save-recap-only");
+    if (btnRecapOnly) btnRecapOnly.addEventListener("click", () => handleSaveRecap(false));
+    const btnRecapArchive = document.getElementById("btn-close-month-archive");
+    if (btnRecapArchive) btnRecapArchive.addEventListener("click", () => handleSaveRecap(true));
 
     document.getElementById("goals-form").addEventListener("submit", (e) => {
       e.preventDefault();

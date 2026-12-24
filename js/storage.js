@@ -205,6 +205,9 @@
         : [],
       bodyLogs: Array.isArray(src.bodyLogs)
         ? src.bodyLogs.map((item) => ({ ...item, id: item.id || generateId("body") }))
+        : [],
+      monthlySummaries: Array.isArray(src.monthlySummaries)
+        ? src.monthlySummaries.map((item) => ({ ...item, id: item.id || generateId("recap") }))
         : []
     };
   }
@@ -214,7 +217,8 @@
       (db.gymLogs && db.gymLogs.length > 0) ||
       (db.cardioLogs && db.cardioLogs.length > 0) ||
       (db.runLogs && db.runLogs.length > 0) ||
-      (db.bodyLogs && db.bodyLogs.length > 0)
+      (db.bodyLogs && db.bodyLogs.length > 0) ||
+      (db.monthlySummaries && db.monthlySummaries.length > 0)
     );
   }
 
@@ -706,6 +710,84 @@
     saveDB(db);
   }
 
+  // --- CRUD: MONTHLY SUMMARIES (REKAP & ARSIP BULANAN) ---
+  function getMonthlySummaries() {
+    return loadDB().monthlySummaries;
+  }
+
+  function saveMonthlySummary(summaryObj, options = {}) {
+    const { clearMonthLogs = false } = options;
+    const db = loadDB();
+    const monthKey = String(summaryObj.month || "").trim();
+    if (!monthKey) return null;
+
+    const record = {
+      ...summaryObj,
+      id: summaryObj.id || `recap_${monthKey}`,
+      month: monthKey,
+      savedAt: new Date().toISOString()
+    };
+
+    const existingIdx = db.monthlySummaries.findIndex((s) => s.month === monthKey);
+    if (existingIdx >= 0) {
+      db.monthlySummaries[existingIdx] = record;
+    } else {
+      db.monthlySummaries.unshift(record);
+    }
+    db.monthlySummaries.sort((a, b) => String(b.month || "").localeCompare(String(a.month || "")));
+
+    if (clearMonthLogs) {
+      const prefix = `${monthKey}-`;
+      db.gymLogs = db.gymLogs.filter((item) => !String(item.date || "").startsWith(prefix));
+      db.cardioLogs = db.cardioLogs.filter((item) => !String(item.date || "").startsWith(prefix));
+      db.runLogs = db.runLogs.filter((item) => !String(item.date || "").startsWith(prefix));
+      db.bodyLogs = db.bodyLogs.filter((item) => !String(item.date || "").startsWith(prefix));
+    }
+
+    saveDB(db);
+    return record;
+  }
+
+  function deleteMonthlySummary(monthKey) {
+    const db = loadDB();
+    db.monthlySummaries = db.monthlySummaries.filter((s) => s.month !== monthKey);
+    saveDB(db);
+  }
+
+  function downloadMonthArchiveJSON(monthKey) {
+    const db = loadDB();
+    const prefix = `${monthKey}-`;
+    const archivePayload = {
+      app: "gym-run-tracker-monthly-archive",
+      version: 2,
+      month: monthKey,
+      archivedAt: new Date().toISOString(),
+      gymLogs: db.gymLogs.filter((item) => String(item.date || "").startsWith(prefix)),
+      cardioLogs: db.cardioLogs.filter((item) => String(item.date || "").startsWith(prefix)),
+      runLogs: db.runLogs.filter((item) => String(item.date || "").startsWith(prefix)),
+      bodyLogs: db.bodyLogs.filter((item) => String(item.date || "").startsWith(prefix))
+    };
+
+    const jsonStr = JSON.stringify(archivePayload, null, 2) + "\n";
+    const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gym-run-archive-${monthKey}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function formatMonthLabelID(monthKey) {
+    if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return monthKey || "-";
+    const [y, m] = monthKey.split("-").map(Number);
+    const dt = new Date(y, m - 1, 1);
+    return dt.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  }
+
   // --- WEEKLY SPLIT & GOALS ---
   function getWeeklySplit() {
     return loadDB().weeklySplit;
@@ -768,7 +850,8 @@
             Array.isArray(parsed.gymLogs) ||
             Array.isArray(parsed.cardioLogs) ||
             Array.isArray(parsed.runLogs) ||
-            Array.isArray(parsed.bodyLogs);
+            Array.isArray(parsed.bodyLogs) ||
+            Array.isArray(parsed.monthlySummaries);
           if (!hasKnown) {
             throw new Error("File JSON tidak berisi data Gym, Kardio, Lari, maupun Body Metrics.");
           }
@@ -834,6 +917,11 @@
     addBodyLog,
     updateBodyLog,
     deleteBodyLog,
+    getMonthlySummaries,
+    saveMonthlySummary,
+    deleteMonthlySummary,
+    downloadMonthArchiveJSON,
+    formatMonthLabelID,
     getWeeklySplit,
     saveWeeklySplit,
     getGoals,

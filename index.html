@@ -123,9 +123,18 @@
       <div class="card">
         <div class="card-header">
           <h3>Progres Target Minggu Ini</h3>
-          <a href="./pages/progress.html" class="card-meta" style="color:var(--run); text-decoration:none;">Atur Target &amp; Lihat PR →</a>
+          <a href="./pages/progress.html" class="card-meta" style="color:var(--run); text-decoration:none;">Atur Target, Rekap Bulan &amp; PR →</a>
         </div>
         <div id="ov-goals-strip" class="goal-list"></div>
+      </div>
+
+      <!-- Referensi Rekap Bulan Terakhir (muncul jika ada arsip rekap bulanan) -->
+      <div class="card hidden" id="ov-last-recap-card">
+        <div class="card-header">
+          <h3 id="ov-last-recap-title">Referensi Rekap Bulan Terakhir</h3>
+          <a href="./pages/progress.html#monthly-recap-card" class="card-meta" style="color:var(--run); text-decoration:none;">Lihat Semua Arsip →</a>
+        </div>
+        <div id="ov-last-recap-body"></div>
       </div>
 
       <!-- Navigasi Modul Cepat -->
