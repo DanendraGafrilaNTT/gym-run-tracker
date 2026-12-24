@@ -65,10 +65,12 @@
       const achieved = GymModule.isEntryAchieved(item);
       const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
       const vol = GymModule.getEntryVolume(item);
+      const weightText = GymModule.formatWeightDetail(item.actualWeight, item.weightMode || "single");
+      const equipText = item.equipment ? ` • ${item.equipment}` : "";
       return {
         sortKey: `${item.date || ""}_${item.createdAt || ""}`,
         title: `${item.exercise || "Latihan Gym"}${item.toFailure ? " (To Failure)" : ""}`,
-        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)}) • ${sets}×${item.actualReps} reps @ ${item.actualWeight} kg • Vol ${vol.toLocaleString("id-ID")} kg`,
+        meta: `${StorageService.formatDateID(item.date)} (${item.day || StorageService.getIndonesianDay(item.date)})${equipText} • ${sets}×${item.actualReps} reps @ ${weightText} • Vol ${vol.toLocaleString("id-ID")} kg`,
         badge: item.split || "Gym",
         badgeClass: (GymModule.SPLIT_PRESETS[item.split] && GymModule.SPLIT_PRESETS[item.split].badgeClass) || "badge-push",
         statusText: item.toFailure ? "To Failure" : achieved ? "Tercapai" : "Di bawah target",

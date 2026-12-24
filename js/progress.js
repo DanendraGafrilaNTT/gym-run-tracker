@@ -186,7 +186,8 @@
       const key = String(item.exercise || "").trim();
       if (!key) return;
       const normKey = key.toLowerCase();
-      const weight = Number(item.actualWeight) || 0;
+      const weight = GymModule.getEntryEffectiveWeight(item, false);
+      const weightText = GymModule.formatWeightDetail(item.actualWeight, item.weightMode || "single");
       const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
       const reps = Number(item.actualReps) || 0;
       const est1RM = estimate1RM(weight, reps);
@@ -196,6 +197,7 @@
           name: key,
           split: item.split || "Push",
           maxWeight: weight,
+          maxWeightLabel: weightText,
           maxWeightSets: sets,
           maxWeightReps: reps,
           maxWeightDate: item.date,
@@ -204,6 +206,7 @@
       } else {
         if (weight > prMap[normKey].maxWeight || (weight === prMap[normKey].maxWeight && reps > prMap[normKey].maxWeightReps)) {
           prMap[normKey].maxWeight = weight;
+          prMap[normKey].maxWeightLabel = weightText;
           prMap[normKey].maxWeightSets = sets;
           prMap[normKey].maxWeightReps = reps;
           prMap[normKey].maxWeightDate = item.date;
@@ -223,7 +226,7 @@
         (pr) => `
       <div class="pr-card">
         <div class="pr-name">${StorageService.escapeHtml(pr.name)}</div>
-        <div class="pr-main-val">${formatDec(pr.maxWeight)} kg (${pr.maxWeightSets}×${pr.maxWeightReps})</div>
+        <div class="pr-main-val">${StorageService.escapeHtml(pr.maxWeightLabel)} (${pr.maxWeightSets}×${pr.maxWeightReps})</div>
         <div class="pr-sub">Est. 1RM: <strong>${formatDec(pr.best1RM)} kg</strong> • ${StorageService.formatDateID(pr.maxWeightDate)}</div>
       </div>
     `

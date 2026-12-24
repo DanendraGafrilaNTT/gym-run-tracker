@@ -74,6 +74,27 @@
             <div id="gym-exercise-chips" class="chip-list"></div>
           </div>
 
+          <div class="form-group">
+            <label for="gym-equipment">Alat / Equipment</label>
+            <select id="gym-equipment" required>
+              <option value="Machine">Machine</option>
+              <option value="Cable">Cable</option>
+              <option value="Dumbbell">Dumbbell</option>
+              <option value="Barbell">Barbell</option>
+              <option value="Smith / Plate-Loaded">Smith / Plate-Loaded</option>
+              <option value="Bodyweight">Bodyweight</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="gym-weight-mode">Mode Hitung Beban</label>
+            <select id="gym-weight-mode" required>
+              <option value="single">Total Langsung (×1) — mis. Machine 30 kg</option>
+              <option value="pair">2 Sisi / 2 Tangan (×2) — mis. 2 × 4 kg = 8 kg</option>
+              <option value="barbell20">Per Sisi (×2) + Bar 20 kg — mis. 2×10 + 20 = 40 kg</option>
+            </select>
+          </div>
+
           <div class="form-group full">
             <div class="form-triplet-label">Target Latihan (Set × Reps × Beban)</div>
             <div class="form-triplet">
@@ -86,7 +107,7 @@
                 <input type="number" id="gym-target-reps" min="1" step="1" placeholder="Contoh: 12" required />
               </div>
               <div class="form-group">
-                <label for="gym-target-weight">Target Beban (kg)</label>
+                <label for="gym-target-weight" id="gym-target-weight-label">Target Beban (kg)</label>
                 <input type="number" id="gym-target-weight" min="0" step="0.5" placeholder="Contoh: 30" required />
               </div>
             </div>
@@ -104,7 +125,7 @@
                 <input type="number" id="gym-actual-reps" min="0" step="1" placeholder="Contoh: 12" required />
               </div>
               <div class="form-group">
-                <label for="gym-actual-weight">Beban Terangkat (kg)</label>
+                <label for="gym-actual-weight" id="gym-actual-weight-label">Beban Terangkat (kg)</label>
                 <input type="number" id="gym-actual-weight" min="0" step="0.5" placeholder="Contoh: 30" required />
               </div>
             </div>
@@ -172,6 +193,15 @@
             <option value="Push">Push</option>
             <option value="Pull">Pull</option>
             <option value="Legs">Legs</option>
+          </select>
+          <select id="gym-filter-equipment" aria-label="Filter alat gym">
+            <option value="">Semua Alat</option>
+            <option value="Machine">Machine</option>
+            <option value="Cable">Cable</option>
+            <option value="Dumbbell">Dumbbell</option>
+            <option value="Barbell">Barbell</option>
+            <option value="Smith / Plate-Loaded">Smith / Plate-Loaded</option>
+            <option value="Bodyweight">Bodyweight</option>
           </select>
           <input
             type="search"
