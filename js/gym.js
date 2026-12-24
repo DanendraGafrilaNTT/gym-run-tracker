@@ -159,6 +159,295 @@
     return `${formatNumber(eff)} kg`;
   }
 
+  function getSuggestedIncrement(item) {
+    const mode = item.weightMode || "single";
+    const raw = Number(item.actualWeight) || 0;
+    if (mode === "pair") return raw <= 10 ? 1 : 2;
+    if (mode === "barbell20") return 1.25;
+    if (item.split === "Legs" && raw >= 30) return 5;
+    return 2.5;
+  }
+
+  function getProgressionRecommendation(item) {
+    const explicit = item.nextAction;
+    if (explicit === "increase") {
+      return {
+        action: "increase",
+        label: "↑ Naik Beban",
+        badgeClass: "badge-success",
+        cardClass: "rec-up",
+        reason: "Ditandai naik beban untuk sesi ini"
+      };
+    }
+    if (explicit === "hold") {
+      return {
+        action: "hold",
+        label: "＝ Hold Beban",
+        badgeClass: "badge-warning",
+        cardClass: "rec-hold",
+        reason: "Ditandai tahan di beban yang sama"
+      };
+    }
+    if (explicit === "deload") {
+      return {
+        action: "deload",
+        label: "↓ Deload",
+        badgeClass: "badge-deload",
+        cardClass: "rec-deload",
+        reason: "Ditandai turunkan beban sementara"
+      };
+    }
+
+    const note = String(item.notes || "").toLowerCase();
+    const hasDeloadCue = /(deload|turun beban|turunkan|cedera|nyeri|sakit)/.test(note);
+    const hasUpCue = /(bisa naik|naik beban|sudah aman|siap naik|lanjut naik|enteng|ringan)/.test(note);
+    const hasHoldCue = /(tetap|berat|belum|sama|hold|tahan|baru bisa)/.test(note);
+
+    if (hasDeloadCue) {
+      return {
+        action: "deload",
+        label: "↓ Deload",
+        badgeClass: "badge-deload",
+        cardClass: "rec-deload",
+        reason: "Dari catatan sesi terakhir"
+      };
+    }
+    if (hasUpCue) {
+      return {
+        action: "increase",
+        label: "↑ Naik Beban",
+        badgeClass: "badge-success",
+        cardClass: "rec-up",
+        reason: "Catatan sesi lalu siap naik beban"
+      };
+    }
+    if (hasHoldCue) {
+      return {
+        action: "hold",
+        label: "＝ Hold Beban",
+        badgeClass: "badge-warning",
+        cardClass: "rec-hold",
+        reason: "Catatan sesi lalu masih terasa berat / tahan dulu"
+      };
+    }
+    if (!isEntryAchieved(item)) {
+      return {
+        action: "hold",
+        label: "＝ Hold Beban",
+        badgeClass: "badge-warning",
+        cardClass: "rec-hold",
+        reason: "Target reps/set belum tercapai penuh"
+      };
+    }
+    return {
+      action: "increase",
+      label: "↑ Naik Beban",
+      badgeClass: "badge-success",
+      cardClass: "rec-up",
+      reason: "Target tercapai — siap progressive overload"
+    };
+  }
+
+  function getSortedGymLogs() {
+    return [...StorageService.getGymLogs()].sort((a, b) => {
+      const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    });
+  }
+
+  function findLatestLogForExercise(exerciseName) {
+    const key = String(exerciseName || "").trim().toLowerCase();
+    if (!key) return null;
+    return (
+      getSortedGymLogs().find(
+        (item) => String(item.exercise || "").trim().toLowerCase() === key
+      ) || null
+    );
+  }
+
+  function prefillFormFromLog(item, mode = "hold") {
+    editingGymId = null;
+    const step = getSuggestedIncrement(item);
+    const weightMode = item.weightMode || "single";
+    const baseWeight = Number(item.actualWeight) || 0;
+    const nextWeight =
+      mode === "increase"
+        ? Math.round((baseWeight + step) * 100) / 100
+        : mode === "deload"
+          ? Math.max(0, Math.round((baseWeight - step) * 100) / 100)
+          : baseWeight;
+
+    const sets = item.targetSets !== undefined ? Number(item.targetSets) : (item.actualSets || 3);
+    const reps = item.targetReps !== undefined ? Number(item.targetReps) : (item.actualReps || 10);
+
+    document.getElementById("gym-date").value = StorageService.getTodayISO();
+    document.getElementById("gym-split").value = item.split || "Push";
+    document.getElementById("gym-exercise").value = item.exercise || "";
+    document.getElementById("gym-equipment").value = item.equipment || "Machine";
+    document.getElementById("gym-weight-mode").value = weightMode;
+    updateWeightModeLabels();
+
+    document.getElementById("gym-target-sets").value = sets;
+    document.getElementById("gym-target-reps").value = reps;
+    document.getElementById("gym-target-weight").value = nextWeight;
+    document.getElementById("gym-actual-sets").value = sets;
+    document.getElementById("gym-actual-reps").value = reps;
+    document.getElementById("gym-actual-weight").value = nextWeight;
+    document.getElementById("gym-failure").checked = false;
+    const nextActionEl = document.getElementById("gym-next-action");
+    if (nextActionEl) nextActionEl.value = "auto";
+    document.getElementById("gym-notes").value = "";
+
+    document.getElementById("gym-form-title").textContent = "Catat Latihan Gym";
+    document.getElementById("gym-submit-btn").textContent = "Simpan Latihan";
+    document.getElementById("gym-cancel-edit").style.display = "none";
+
+    activePreset = item.split || activePreset;
+    updateGymDayDisplay();
+    renderPresetCards();
+    updateGymLivePreview();
+    updateLastExerciseHint();
+
+    document.getElementById("gym-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (global.AppUI && global.AppUI.showToast) {
+      const actionLabel =
+        mode === "increase"
+          ? `Naik +${formatNumber(step)} kg`
+          : mode === "deload"
+            ? `Turun -${formatNumber(step)} kg`
+            : "Hold beban sama";
+      global.AppUI.showToast(`Form diisi dari sesi terakhir "${item.exercise}" (${actionLabel}).`, "info");
+    }
+  }
+
+  function updateLastExerciseHint() {
+    const hintEl = document.getElementById("gym-last-exercise-hint");
+    const inputEl = document.getElementById("gym-exercise");
+    if (!hintEl || !inputEl) return;
+
+    const latest = findLatestLogForExercise(inputEl.value);
+    if (!latest || (editingGymId && latest.id === editingGymId)) {
+      hintEl.classList.add("hidden");
+      hintEl.innerHTML = "";
+      return;
+    }
+
+    const rec = getProgressionRecommendation(latest);
+    const step = getSuggestedIncrement(latest);
+    const sets = latest.actualSets !== undefined ? Number(latest.actualSets) : 1;
+    const weightText = formatWeightDetail(latest.actualWeight, latest.weightMode || "single");
+    const stepSuffix = (latest.weightMode || "single") === "pair" ? " kg/sisi" : " kg";
+
+    hintEl.classList.remove("hidden");
+    hintEl.innerHTML = `
+      <div>
+        <div>
+          <strong>Sesi Terakhir (${StorageService.formatDateID(latest.date)}):</strong>
+          ${formatNumber(sets)}×${formatNumber(latest.actualReps)} reps @ ${StorageService.escapeHtml(weightText)}
+          <span class="badge ${rec.badgeClass}" style="margin-left:6px;">${rec.label}</span>
+        </div>
+        ${latest.notes ? `<div class="cell-sub" style="margin-top:3px;">Catatan lalu: "${StorageService.escapeHtml(latest.notes)}"</div>` : ""}
+      </div>
+      <div class="action-group">
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-hint-hold">Hold</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-hint-up">Naik +${formatNumber(step)}${stepSuffix}</button>
+      </div>
+    `;
+
+    document.getElementById("btn-hint-hold").addEventListener("click", () => prefillFormFromLog(latest, "hold"));
+    document.getElementById("btn-hint-up").addEventListener("click", () => prefillFormFromLog(latest, "increase"));
+  }
+
+  function renderOverloadCoach() {
+    const card = document.getElementById("gym-overload-card");
+    const titleEl = document.getElementById("gym-overload-title");
+    const metaEl = document.getElementById("gym-overload-meta");
+    const gridEl = document.getElementById("gym-overload-grid");
+    if (!card || !gridEl) return;
+
+    const targetSplit =
+      activePreset === "Push" || activePreset === "Pull" || activePreset === "Legs"
+        ? activePreset
+        : document.getElementById("gym-split")
+          ? document.getElementById("gym-split").value
+          : "Push";
+
+    const splitLogs = getSortedGymLogs().filter((item) => item.split === targetSplit);
+    if (titleEl) {
+      titleEl.textContent = `Panduan Sesi Berikutnya — ${targetSplit} Terakhir`;
+    }
+
+    if (splitLogs.length === 0) {
+      if (metaEl) metaEl.textContent = `Belum ada riwayat latihan untuk split ${targetSplit}`;
+      gridEl.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          Belum ada catatan sesi <strong>${StorageService.escapeHtml(targetSplit)}</strong> sebelumnya. Catat latihan pertamamu di bawah agar minggu depan panduan Naik/Hold muncul otomatis!
+        </div>
+      `;
+      return;
+    }
+
+    const latestDate = splitLogs[0].date;
+    const latestSessionItems = splitLogs
+      .filter((item) => item.date === latestDate)
+      .reverse();
+
+    const upCount = latestSessionItems.filter(
+      (it) => getProgressionRecommendation(it).action === "increase"
+    ).length;
+    const holdCount = latestSessionItems.length - upCount;
+
+    if (metaEl) {
+      metaEl.textContent = `Sesi terakhir ${StorageService.getIndonesianDay(latestDate)}, ${StorageService.formatDateID(latestDate)} • ${latestSessionItems.length} gerakan (${upCount} siap naik, ${holdCount} hold)`;
+    }
+
+    gridEl.innerHTML = latestSessionItems
+      .map((item) => {
+        const rec = getProgressionRecommendation(item);
+        const step = getSuggestedIncrement(item);
+        const sets = item.actualSets !== undefined ? Number(item.actualSets) : 1;
+        const weightText = formatWeightDetail(item.actualWeight, item.weightMode || "single");
+        const stepSuffix = (item.weightMode || "single") === "pair" ? " kg/sisi" : " kg";
+
+        return `
+          <div class="overload-card ${rec.cardClass}">
+            <div class="overload-top">
+              <div>
+                <div class="overload-title">${StorageService.escapeHtml(item.exercise)}</div>
+                <div class="cell-sub">${item.equipment ? StorageService.escapeHtml(item.equipment) + " • " : ""}${rec.reason}</div>
+              </div>
+              <span class="badge ${rec.badgeClass}">${rec.label}</span>
+            </div>
+            <div class="overload-stats">
+              Terakhir: <strong>${formatNumber(sets)} × ${formatNumber(item.actualReps)} reps @ ${StorageService.escapeHtml(weightText)}</strong>
+              ${item.toFailure ? '<span class="badge badge-failure" style="margin-left:4px; font-size:10px;">Failure</span>' : ""}
+            </div>
+            ${item.notes ? `<div class="overload-note">"${StorageService.escapeHtml(item.notes)}"</div>` : ""}
+            <div class="overload-actions">
+              <button type="button" class="btn btn-sm btn-ghost" data-overload-hold="${item.id}">Hold (Sama)</button>
+              <button type="button" class="btn btn-sm btn-primary" data-overload-up="${item.id}">Naik +${formatNumber(step)}${stepSuffix}</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    gridEl.querySelectorAll("[data-overload-hold]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = latestSessionItems.find((i) => i.id === btn.dataset.overloadHold);
+        if (found) prefillFormFromLog(found, "hold");
+      });
+    });
+
+    gridEl.querySelectorAll("[data-overload-up]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = latestSessionItems.find((i) => i.id === btn.dataset.overloadUp);
+        if (found) prefillFormFromLog(found, "increase");
+      });
+    });
+  }
+
   function calculateVolume(weightKg, reps, sets = 1, weightMode = "single") {
     const s = Number(sets) || 0;
     const r = Number(reps) || 0;
@@ -339,6 +628,7 @@
     }
 
     renderExerciseChips();
+    renderOverloadCoach();
   }
 
   function renderExerciseChips() {
@@ -346,7 +636,28 @@
     if (!chipWrap) return;
 
     const preset = SPLIT_PRESETS[activePreset] || SPLIT_PRESETS.Push;
-    chipWrap.innerHTML = preset.exercises
+    const seen = new Set();
+    const combined = [];
+
+    getSortedGymLogs()
+      .filter((log) => log.split === activePreset)
+      .forEach((log) => {
+        const name = String(log.exercise || "").trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          combined.push(name);
+        }
+      });
+
+    preset.exercises.forEach((name) => {
+      if (!seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        combined.push(name);
+      }
+    });
+
+    chipWrap.innerHTML = combined
+      .slice(0, 12)
       .map(
         (name) =>
           `<button type="button" class="chip-btn" data-exercise="${StorageService.escapeHtml(name)}">${StorageService.escapeHtml(name)}</button>`
@@ -358,6 +669,7 @@
         const input = document.getElementById("gym-exercise");
         if (input) {
           input.value = chip.dataset.exercise;
+          updateLastExerciseHint();
           input.focus();
         }
       });
@@ -464,9 +776,13 @@
     if (submitBtn) submitBtn.textContent = "Simpan Latihan";
     if (cancelBtn) cancelBtn.style.display = "none";
 
+    const nextActionEl = document.getElementById("gym-next-action");
+    if (nextActionEl) nextActionEl.value = "auto";
+
     updateGymDayDisplay();
     renderPresetCards();
     updateGymLivePreview();
+    updateLastExerciseHint();
   }
 
   function startEditGym(id) {
@@ -487,6 +803,8 @@
     document.getElementById("gym-actual-reps").value = item.actualReps ?? "";
     document.getElementById("gym-actual-weight").value = item.actualWeight ?? "";
     document.getElementById("gym-failure").checked = Boolean(item.toFailure);
+    const nextActionEl = document.getElementById("gym-next-action");
+    if (nextActionEl) nextActionEl.value = item.nextAction || "auto";
     document.getElementById("gym-notes").value = item.notes || "";
 
     activePreset = item.split || "Push";
@@ -497,6 +815,7 @@
     updateGymDayDisplay();
     renderPresetCards();
     updateGymLivePreview();
+    updateLastExerciseHint();
 
     document.getElementById("gym-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -516,6 +835,9 @@
     const actualReps = Number(document.getElementById("gym-actual-reps").value) || 0;
     const actualWeight = Number(document.getElementById("gym-actual-weight").value) || 0;
     const toFailure = Boolean(document.getElementById("gym-failure").checked);
+    const nextAction = document.getElementById("gym-next-action")
+      ? document.getElementById("gym-next-action").value
+      : "auto";
     const notes = document.getElementById("gym-notes").value.trim();
 
     if (!date || !exercise) {
@@ -544,6 +866,7 @@
       actualWeight,
       effectiveActualWeight,
       toFailure,
+      nextAction,
       volume: calculateVolume(actualWeight, actualReps, actualSets, weightMode),
       achieved: isTargetAchieved(
         targetSets,
@@ -581,6 +904,7 @@
     const doDelete = () => {
       StorageService.deleteGymLog(id);
       if (editingGymId === id) resetGymForm();
+      renderOverloadCoach();
       renderGymHistory();
       notifyChange();
       if (global.AppUI && global.AppUI.showToast) {
@@ -604,20 +928,22 @@
     const countEl = document.getElementById("gym-filter-count");
     if (!tbody) return;
 
-    const allLogs = StorageService.getGymLogs().sort((a, b) => {
-      const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
-      if (dateCmp !== 0) return dateCmp;
-      return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
-    });
+    const allLogs = getSortedGymLogs();
 
+    const viewMode = document.getElementById("gym-filter-mode")
+      ? document.getElementById("gym-filter-mode").value
+      : "all";
     const dateFilter = document.getElementById("gym-filter-date").value;
     const splitFilter = document.getElementById("gym-filter-split").value;
     const equipFilter = document.getElementById("gym-filter-equipment")
       ? document.getElementById("gym-filter-equipment").value
       : "";
+    const recFilter = document.getElementById("gym-filter-rec")
+      ? document.getElementById("gym-filter-rec").value
+      : "";
     const searchKeyword = document.getElementById("gym-filter-search").value.trim().toLowerCase();
 
-    const filtered = allLogs.filter((item) => {
+    let baseLogs = allLogs.filter((item) => {
       if (dateFilter && item.date !== dateFilter) return false;
       if (splitFilter && item.split !== splitFilter) return false;
       if (equipFilter && (item.equipment || "Machine") !== equipFilter) return false;
@@ -626,6 +952,30 @@
         if (!hay.includes(searchKeyword)) return false;
       }
       return true;
+    });
+
+    if (viewMode === "latest_session") {
+      const latestDateBySplit = {};
+      baseLogs.forEach((item) => {
+        const sp = item.split || "Push";
+        if (!latestDateBySplit[sp] || String(item.date || "") > latestDateBySplit[sp]) {
+          latestDateBySplit[sp] = item.date;
+        }
+      });
+      baseLogs = baseLogs.filter((item) => item.date === latestDateBySplit[item.split || "Push"]);
+    } else if (viewMode === "latest_exercise") {
+      const seenExercise = new Set();
+      baseLogs = baseLogs.filter((item) => {
+        const key = String(item.exercise || "").trim().toLowerCase();
+        if (!key || seenExercise.has(key)) return false;
+        seenExercise.add(key);
+        return true;
+      });
+    }
+
+    const filtered = baseLogs.filter((item) => {
+      if (!recFilter) return true;
+      return getProgressionRecommendation(item).action === recFilter;
     });
 
     if (countEl) {
@@ -651,6 +1001,7 @@
         const mode = item.weightMode || "single";
         const vol = getEntryVolume(item);
         const achieved = isEntryAchieved(item);
+        const rec = getProgressionRecommendation(item);
         const dayName = item.day || StorageService.getIndonesianDay(item.date);
         const targetWeightText = formatWeightDetail(item.targetWeight, mode);
         const actualWeightText = formatWeightDetail(item.actualWeight, mode);
@@ -683,12 +1034,18 @@
               <div class="cell-sub">Vol: <strong>${formatNumber(vol)}</strong> kg (${formatNumber(aSets * (Number(item.actualReps) || 0))} total reps)</div>
             </td>
             <td>
-              <span class="badge ${achieved ? "badge-success" : "badge-warning"}">
-                ${achieved ? "Tercapai" : "Di bawah target"}
-              </span>
+              <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                <span class="badge ${achieved ? "badge-success" : "badge-warning"}">
+                  ${achieved ? "Tercapai" : "Di bawah target"}
+                </span>
+                <span class="badge ${rec.badgeClass}" style="font-size:10.5px;" title="${StorageService.escapeHtml(rec.reason)}">
+                  ${rec.label}
+                </span>
+              </div>
             </td>
             <td class="nowrap">
               <div class="action-group">
+                <button type="button" class="btn btn-sm btn-ghost" data-repeat-gym="${item.id}" title="Isi form hari ini dari latihan ini">Ulangi</button>
                 <button type="button" class="btn btn-sm btn-ghost" data-edit-gym="${item.id}">Edit</button>
                 <button type="button" class="btn btn-sm btn-danger" data-delete-gym="${item.id}">Hapus</button>
               </div>
@@ -698,6 +1055,14 @@
       })
       .join("");
 
+    tbody.querySelectorAll("[data-repeat-gym]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = StorageService.getGymLogs().find((l) => l.id === btn.dataset.repeatGym);
+        if (!item) return;
+        const rec = getProgressionRecommendation(item);
+        prefillFormFromLog(item, rec.action === "increase" ? "increase" : "hold");
+      });
+    });
     tbody.querySelectorAll("[data-edit-gym]").forEach((btn) => {
       btn.addEventListener("click", () => startEditGym(btn.dataset.editGym));
     });
@@ -1002,6 +1367,7 @@
       });
       document.getElementById("gym-failure").addEventListener("change", updateGymLivePreview);
 
+      document.getElementById("gym-exercise").addEventListener("input", updateLastExerciseHint);
       document.getElementById("gym-form").addEventListener("submit", handleGymSubmit);
       document.getElementById("gym-cancel-edit").addEventListener("click", resetGymForm);
 
@@ -1022,12 +1388,19 @@
         document.getElementById("cardio-cancel-edit").addEventListener("click", resetCardioForm);
       }
 
+      const modeFilterEl = document.getElementById("gym-filter-mode");
+      const recFilterEl = document.getElementById("gym-filter-rec");
+      if (modeFilterEl) modeFilterEl.addEventListener("change", renderGymHistory);
+      if (recFilterEl) recFilterEl.addEventListener("change", renderGymHistory);
+
       document.getElementById("gym-filter-date").addEventListener("change", renderGymHistory);
       document.getElementById("gym-filter-split").addEventListener("change", renderGymHistory);
       const equipFilterEl = document.getElementById("gym-filter-equipment");
       if (equipFilterEl) equipFilterEl.addEventListener("change", renderGymHistory);
       document.getElementById("gym-filter-search").addEventListener("input", renderGymHistory);
       document.getElementById("gym-filter-reset").addEventListener("click", () => {
+        if (modeFilterEl) modeFilterEl.value = "all";
+        if (recFilterEl) recFilterEl.value = "";
         document.getElementById("gym-filter-date").value = "";
         document.getElementById("gym-filter-split").value = "";
         if (equipFilterEl) equipFilterEl.value = "";

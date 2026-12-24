@@ -40,6 +40,15 @@
         </div>
       </div>
 
+      <!-- Panduan Sesi Berikutnya (Progressive Overload dari Sesi Terakhir Split) -->
+      <div class="card" id="gym-overload-card">
+        <div class="card-header">
+          <h3 id="gym-overload-title">Panduan Sesi Berikutnya — Sesi Terakhir</h3>
+          <span class="card-meta" id="gym-overload-meta">Pilih preset Push / Pull / Legs untuk melihat sesi terakhirnya</span>
+        </div>
+        <div id="gym-overload-grid" class="overload-grid"></div>
+      </div>
+
       <!-- Form Input Latihan Gym -->
       <div class="card" id="gym-form-card">
         <div class="card-header">
@@ -72,6 +81,7 @@
               required
             />
             <div id="gym-exercise-chips" class="chip-list"></div>
+            <div id="gym-last-exercise-hint" class="last-exercise-hint hidden"></div>
           </div>
 
           <div class="form-group">
@@ -159,7 +169,17 @@
             </div>
           </div>
 
-          <div class="form-group full">
+          <div class="form-group">
+            <label for="gym-next-action">Rencana Sesi Berikutnya</label>
+            <select id="gym-next-action">
+              <option value="auto">Otomatis (berdasarkan hasil &amp; catatan)</option>
+              <option value="increase">↑ Naik Beban di sesi berikutnya</option>
+              <option value="hold">＝ Hold (tahan di beban yang sama)</option>
+              <option value="deload">↓ Turunkan beban / Deload</option>
+            </select>
+          </div>
+
+          <div class="form-group">
             <label for="gym-notes">Catatan Singkat (Opsional)</label>
             <input
               type="text"
@@ -187,6 +207,11 @@
         </div>
 
         <div class="filter-bar">
+          <select id="gym-filter-mode" aria-label="Mode tampilan riwayat">
+            <option value="all">Semua Riwayat</option>
+            <option value="latest_session">Sesi Terakhir per Split</option>
+            <option value="latest_exercise">Terakhir per Gerakan</option>
+          </select>
           <input type="date" id="gym-filter-date" aria-label="Filter tanggal gym" />
           <select id="gym-filter-split" aria-label="Filter kategori split">
             <option value="">Semua Split</option>
@@ -202,6 +227,12 @@
             <option value="Barbell">Barbell</option>
             <option value="Smith / Plate-Loaded">Smith / Plate-Loaded</option>
             <option value="Bodyweight">Bodyweight</option>
+          </select>
+          <select id="gym-filter-rec" aria-label="Filter saran progres">
+            <option value="">Semua Saran</option>
+            <option value="increase">Siap Naik Beban</option>
+            <option value="hold">Hold Beban</option>
+            <option value="deload">Turun / Deload</option>
           </select>
           <input
             type="search"
