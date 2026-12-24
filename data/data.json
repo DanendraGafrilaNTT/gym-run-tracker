@@ -11,10 +11,10 @@
     "Minggu": "Legs"
   },
   "goals": {
-    "weeklyGymSessions": 4,
-    "weeklyRunKm": 20,
-    "monthlyRunKm": 80,
-    "targetWeightKg": 70
+    "weeklyGymSessions": 3,
+    "weeklyRunKm": 15,
+    "monthlyRunKm": 60,
+    "targetWeightKg": 80
   },
   "gymLogs": [
     {
