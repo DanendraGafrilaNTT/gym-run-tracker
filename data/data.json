@@ -546,6 +546,22 @@
   ],
   "runLogs": [
     {
+      "date": "2026-12-29",
+      "day": "Selasa",
+      "type": "Easy Run",
+      "companion": "Sendiri",
+      "companionDetail": "",
+      "distanceKm": 5.01,
+      "durationMin": 42,
+      "durationSec": 48,
+      "durationSeconds": 2568,
+      "paceSecPerKm": 512.6,
+      "speedKmh": 7.02,
+      "notes": "",
+      "id": "run_1798546322710_k9rvr",
+      "createdAt": "2026-12-29T12:12:02.710Z"
+    },
+    {
       "date": "2026-12-20",
       "day": "Minggu",
       "type": "Easy Run",
