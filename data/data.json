@@ -4,7 +4,7 @@
   "weeklySplit": {
     "Senin": "Push",
     "Selasa": "Pull",
-    "Rabu": "Legs",
+    "Rabu": "Pull",
     "Kamis": "Rest",
     "Jumat": "Push",
     "Sabtu": "Pull",
