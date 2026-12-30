@@ -626,6 +626,20 @@
   ],
   "cardioLogs": [
     {
+      "date": "2026-12-30",
+      "day": "Rabu",
+      "mode": "Treadmill (Incline Walk)",
+      "inclinePct": 1,
+      "speedKmh": 4.5,
+      "durationMin": 10,
+      "distanceKm": 0.75,
+      "calories": 53,
+      "caloriesManual": false,
+      "notes": "",
+      "id": "cardio_1798628911648_cci7e",
+      "createdAt": "2026-12-30T11:08:31.648Z"
+    },
+    {
       "date": "2026-12-28",
       "day": "Senin",
       "mode": "Treadmill (Incline Walk)",
