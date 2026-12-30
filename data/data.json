@@ -3,7 +3,7 @@
   "version": 2,
   "weeklySplit": {
     "Senin": "Push",
-    "Selasa": "Pull",
+    "Selasa": "Rest",
     "Rabu": "Pull",
     "Kamis": "Rest",
     "Jumat": "Push",
