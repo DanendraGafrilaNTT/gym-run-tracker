@@ -836,6 +836,22 @@
   ],
   "runLogs": [
     {
+      "date": "2027-01-01",
+      "day": "Jumat",
+      "type": "Easy Run",
+      "companion": "Sendiri",
+      "companionDetail": "",
+      "distanceKm": 5.02,
+      "durationMin": 42,
+      "durationSec": 32,
+      "durationSeconds": 2552,
+      "paceSecPerKm": 508.4,
+      "speedKmh": 7.08,
+      "notes": "",
+      "id": "run_1798798958170_miarh",
+      "createdAt": "2027-01-01T10:22:38.170Z"
+    },
+    {
       "date": "2026-12-29",
       "day": "Selasa",
       "type": "Easy Run",
